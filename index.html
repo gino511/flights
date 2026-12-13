@@ -44,7 +44,8 @@ html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
 body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:15px;line-height:1.55;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
 html,body{overflow-x:hidden;overflow-x:clip}
 button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
-.wrap{max-width:900px;margin:0 auto;padding:18px calc(14px + env(safe-area-inset-right,0px)) 48px 14px}
+/* 整頁（卡片、年份列與下方內容）維持全寬：左右固定 14px，不套 safe-area-inset-right，避免右側狀態列把整頁往內縮；避開狀態列只做在頁首 .summary（見下方） */
+.wrap{max-width:900px;margin:0 auto;padding:18px 14px 48px 14px}
 .num{font-variant-numeric:tabular-nums;letter-spacing:.01em}
 
 /* summary */
