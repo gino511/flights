@@ -44,7 +44,7 @@ html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
 body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:15px;line-height:1.55;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
 html,body{overflow-x:hidden;overflow-x:clip}
 button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
-.wrap{max-width:900px;margin:0 auto;padding:18px 14px 48px}
+.wrap{max-width:900px;margin:0 auto;padding:18px calc(14px + env(safe-area-inset-right,0px)) 48px 14px}
 .num{font-variant-numeric:tabular-nums;letter-spacing:.01em}
 
 /* summary */
@@ -104,6 +104,13 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 @media (max-width:560px){.ce-head-tag{font-size:10.5px;padding:2px 7px}.big-row{gap:6px}}
 #sumMilesItem{transition:none}
 #sumMilesItem.cash-eq-hidden{display:none}
+/* iPhone Duo 右邊是狀態列區域：右側安全邊距套用到整頁內容（.wrap 右內距），不只頁首——
+   頁首里程總額／現金等值標籤、年份列與設定按鈕、每張卡片（含右上角編輯／刪除圖示）都不貼到最右邊被狀態列擋住。
+   窄螢幕與展開寬度都留（至少 88px、約 18vw、上限 128px）；系統有回報 safe-area-inset-right 時以它為準、不重複扣。
+   寬桌面版面置中、右邊已有留白，不再額外內縮。邊距吃掉的寬度由 fitSummary／fitRoutes／fitFlags 依實際欄寬縮字級或換行補回，不溢出 */
+@media (max-width:1024px){
+  .wrap{padding-right:calc(14px + max(env(safe-area-inset-right,0px),clamp(88px,18vw,128px)))}
+}
 .miles-breakdown.cash-eq-hidden{visibility:hidden;pointer-events:none}
 
 /* filters：年份列獨立在頁首下方成一區，與頁首保持固定間距、不重疊（頁首在里程模式變兩行時也只會把篩選區往下推） */
@@ -181,7 +188,7 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 #list > .group-head:first-child{margin-top:2px}
 .group-head h2{font-size:17px;font-weight:900;margin:0;line-height:1.3}
 .group-head .g-sub{font-size:13px;color:var(--muted);line-height:1.3}
-.card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
+.card{position:relative;container-type:inline-size;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
 /* 整卡沒搭到（全頁統一）：卡內每一筆都是退票／改票取消（沒搭到）時，整張卡套同一個反白灰掉樣式（.dim）——
    卡首（合計／國旗／航線／乘客列）跟子筆一起淡化，不再只有子筆劃線、卡首維持正常（例：北京卡要跟 2027 泰國改票卡同一個樣子）；
    有任何一筆有搭到就不套，整卡維持正常 */
@@ -496,6 +503,14 @@ select.fld{appearance:auto}
   .rec-date,.rec-air,.group-pax .gp-book{font-size:10.5px}
   .air-logo{height:12px;max-width:32px}
   .group-pax .gp-book .gp-date{margin-right:4px}
+}
+/* 右側安全邊距讓卡片變窄時（窄螢幕）：航班號與日期改上下兩行（同多航段 .many 的排法），不互相重疊；
+   金額列放不下就靠右換行、不向左溢出卡片；現金等值等靠右小字也可換行。卡片寬度足夠（Duo 展開／桌面）時完全不套用、維持原排版 */
+@container (max-width:300px){
+  .seg-row:not(:has(>.seg-cell:only-child)) .seg-main{flex-direction:column;row-gap:1px;column-gap:0}
+  .rec-pay,.rec-pay.pay-eq{flex-wrap:wrap}
+  .rec-pay .money,.rec-pay.pay-eq .money{flex-wrap:wrap;justify-content:flex-end}
+  .ce-line,.pp-line,.ce-value-line,.wl-line{white-space:normal}
 }
 </style>
 </head>
