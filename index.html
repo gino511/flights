@@ -104,12 +104,12 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 @media (max-width:560px){.ce-head-tag{font-size:10.5px;padding:2px 7px}.big-row{gap:6px}}
 #sumMilesItem{transition:none}
 #sumMilesItem.cash-eq-hidden{display:none}
-/* iPhone Duo 右邊是狀態列區域：右側安全邊距套用到整頁內容（.wrap 右內距），不只頁首——
-   頁首里程總額／現金等值標籤、年份列與設定按鈕、每張卡片（含右上角編輯／刪除圖示）都不貼到最右邊被狀態列擋住。
+/* iPhone Duo 右邊是狀態列區域，但只擋右上角：右側安全邊距只套頁首（.summary 右內距），
+   讓里程總額／現金等值標籤避開狀態列；年份列、設定、卡片維持全寬，不整頁往左收。
    窄螢幕與展開寬度都留（至少 88px、約 18vw、上限 128px）；系統有回報 safe-area-inset-right 時以它為準、不重複扣。
-   寬桌面版面置中、右邊已有留白，不再額外內縮。邊距吃掉的寬度由 fitSummary／fitRoutes／fitFlags 依實際欄寬縮字級或換行補回，不溢出 */
+   寬桌面版面置中、右邊已有留白，不再額外內縮。邊距吃掉的寬度由 fitSummary 依實際欄寬縮字級補回，不溢出 */
 @media (max-width:1024px){
-  .wrap{padding-right:calc(14px + max(env(safe-area-inset-right,0px),clamp(88px,18vw,128px)))}
+  .summary{padding-right:calc(2px + max(env(safe-area-inset-right,0px),clamp(88px,18vw,128px)))}
 }
 .miles-breakdown.cash-eq-hidden{visibility:hidden;pointer-events:none}
 
