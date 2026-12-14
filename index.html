@@ -552,7 +552,7 @@ select.fld{appearance:auto}
 
   <section class="filters" aria-label="設定">
     <div class="f-row ytabs-wrap">
-      <div class="ytabs" id="yearTabs" role="tablist" aria-label="出發年份"></div>
+      <div class="ytabs" id="yearTabs" role="group" aria-label="出發年份（可複選）"></div>
       <div class="ytabs-tools">
         <button type="button" class="sort-btn" id="sortBtn" aria-label="切換排序方向：由新到舊或由舊到新"></button>
         <button type="button" class="cond-toggle" id="condToggle" aria-expanded="false" aria-controls="condBody">設定</button>
@@ -886,9 +886,10 @@ var CURS = ["TWD","USD","EUR","KRW","THB","HKD","CNY","VND","JPY","EGP","CAD"];
 var LS_KEY = "li-flights-v2";
 var flights = loadFlights();
 var selPax = {LI:true, LEE:false, WENG:false};
-var selYear = "ALL";
-var selMonths = {}; /* 月份複選：空物件＝全年；有勾選時只顯示勾到的月份 */
-var monthOpen = false; /* 月份列預設不展開：點已選年份才展開、再點收起 */
+var selYears = {}; /* 年份複選：空物件＝All-Time 全部年份；有選時只顯示選到的年份（可同時選兩三年一起看，總額與筆數照選到的年份加總） */
+function onlySelYear(){ var ks = Object.keys(selYears); return ks.length===1 ? ks[0] : null; }
+var selMonths = {}; /* 月份複選（只在選單一年份時可用）：空物件＝全年；有勾選時只顯示勾到的月份 */
+var monthOpen = false; /* 月份列預設不展開：只選一年時再點該年份才展開、再點收起（同舊版）；選多年時不顯示月份列 */
 var sortDir = "desc"; /* desc＝由新到舊（預設）、asc＝由舊到新 */
 var selType = {"購票":true,"里程兌換":true,"改票":true,"升艙":true,"退票":true,"其他費用":true};
 var PREF_KEY = "li-flights-cashEq";
@@ -915,7 +916,8 @@ try{
   var savedF = JSON.parse(localStorage.getItem(FILTER_KEY) || "null");
   if(savedF){
     if(savedF.pax) PAX.forEach(function(p){ if(typeof savedF.pax[p.k]==="boolean") selPax[p.k] = savedF.pax[p.k]; });
-    if(typeof savedF.year==="string") selYear = savedF.year;
+    if(Array.isArray(savedF.years)) savedF.years.forEach(function(y){ if(/^\d{4}$/.test(y)) selYears[y] = true; });
+    else if(typeof savedF.year==="string" && /^\d{4}$/.test(savedF.year)) selYears[savedF.year] = true; /* 舊版單選年份字串（"ALL" 或單一年份）照樣讀得進來 */
     if(typeof savedF.month==="string" && /^\d{2}$/.test(savedF.month)) selMonths[savedF.month] = true;
     if(Array.isArray(savedF.month)) savedF.month.forEach(function(m){ if(/^\d{2}$/.test(m)) selMonths[m] = true; });
     monthOpen = (typeof savedF.monthOpen==="boolean") ? savedF.monthOpen : (Object.keys(selMonths).length>0);
@@ -924,7 +926,7 @@ try{
   }
 }catch(e){}
 function saveFilters(){
-  try{ localStorage.setItem(FILTER_KEY, JSON.stringify({pax:selPax, year:selYear, month:Object.keys(selMonths).sort(), monthOpen:monthOpen, type:selType, sort:sortDir})); }catch(e){}
+  try{ localStorage.setItem(FILTER_KEY, JSON.stringify({pax:selPax, years:Object.keys(selYears).sort(), year:(onlySelYear()||"ALL"), month:Object.keys(selMonths).sort(), monthOpen:monthOpen, type:selType, sort:sortDir})); }catch(e){}
 }
 var armedDelete = null;
 var groupEditKey = null; /* 合併卡整卡編輯：被編輯合併卡的 key（＝該卡第一筆 _id）；編輯／刪除全卡固定一組，點編輯一次打開整卡所有子筆 */
@@ -2534,8 +2536,8 @@ function shareOf(r){
 }
 function visible(r){
   if(r.hidden) return false; /* Mom/爸媽單獨行程（使用者未同行）：一律不顯示、不計入總額與筆數 */
-  if(selYear!=="ALL" && yearOf(r)!==selYear) return false;
-  if(selYear!=="ALL" && Object.keys(selMonths).length && !selMonths[ymOf(r).slice(5,7)]) return false;
+  if(Object.keys(selYears).length && !selYears[yearOf(r)]) return false;
+  if(onlySelYear() && Object.keys(selMonths).length && !selMonths[ymOf(r).slice(5,7)]) return false;
   if(selType[r.type]===false) return false;
   var pax = r.passengers||[];
   /* 蒙古趟與北京改票：只勾我時同卡子筆仍完整呈現（蒙古 Dad 退票、北京 WENG 改票），金額份額仍依勾選計（見 shareOf／groupCardHTML 蒙古合計） */
@@ -2646,20 +2648,22 @@ function renderFilters(){
     return '<label class="chip"><input type="checkbox" data-fpax="'+p.k+'"'+(selPax[p.k]?" checked":"")+'> '+p.label+'</label>';
   }).join("");
   var years = allYears();
-  if(selYear!=="ALL" && years.indexOf(selYear)<0) selYear = "ALL";
-  if(selYear==="ALL"){ selMonths = {}; monthOpen = false; }
-  var tabs = ['<button type="button" class="ytab'+(selYear==="ALL"?" on":"")+'" data-year="ALL" role="tab" aria-selected="'+(selYear==="ALL")+'">All-Time</button>'];
+  Object.keys(selYears).forEach(function(y){ if(years.indexOf(y)<0) delete selYears[y]; });
+  if(!onlySelYear()){ selMonths = {}; monthOpen = false; } /* 全部年份或複選多年時沒有月份篩選 */
+  var allOn = !Object.keys(selYears).length;
+  var tabs = ['<button type="button" class="ytab'+(allOn?" on":"")+'" data-year="ALL" aria-pressed="'+allOn+'">All-Time</button>'];
   years.forEach(function(y){
-    tabs.push('<button type="button" class="ytab'+(selYear===y?" on":"")+'" data-year="'+y+'" role="tab" aria-selected="'+(selYear===y)+'">'+y+'</button>');
+    tabs.push('<button type="button" class="ytab'+(selYears[y]?" on":"")+'" data-year="'+y+'" aria-pressed="'+(!!selYears[y])+'">'+y+'</button>');
   });
   document.getElementById("yearTabs").innerHTML = tabs.join("");
   /* 月份橫放：選了年份並展開時，在年份列下方橫向列出（全年＋1–12月，由小到大），可複選；沒資料的月份反白不可選 */
   var mtEl = document.getElementById("monthTabs");
   if(mtEl){
-    if(selYear!=="ALL" && monthOpen){
+    var onlyY = onlySelYear();
+    if(onlyY && monthOpen){
       var mset = {};
       flights.forEach(function(r){
-        if(yearOf(r)===selYear){
+        if(yearOf(r)===onlyY){
           var mm = String(effDate(r)||"").slice(5,7);
           if(/^\d{2}$/.test(mm)) mset[mm] = true;
         }
@@ -3961,8 +3965,12 @@ document.getElementById("yearTabs").addEventListener("click", function(e){
   var b = e.target.closest ? e.target.closest("[data-year]") : null;
   if(!b) return;
   var y = b.getAttribute("data-year");
-  if(y!==selYear){ selYear = y; selMonths = {}; monthOpen = false; }
-  else if(y!=="ALL"){ monthOpen = !monthOpen; }
+  /* 年份複選：點未選年份加入（可連續點兩三年一起看）；複選中點已選年份取消該年；All-Time 清除全部年份回到全部。
+     只選一年時再點該年份維持舊版行為：展開／收起月份列（要回到全部年份點 All-Time） */
+  if(y==="ALL"){ selYears = {}; selMonths = {}; monthOpen = false; }
+  else if(!selYears[y]){ selYears[y] = true; selMonths = {}; monthOpen = false; }
+  else if(Object.keys(selYears).length>1){ delete selYears[y]; selMonths = {}; monthOpen = false; }
+  else { monthOpen = !monthOpen; }
   renderFilters(); render();
 });
 document.getElementById("monthTabs").addEventListener("click", function(e){
@@ -4090,7 +4098,11 @@ function confirmEdit(card){
   applyEditFields(card, r);
   save();
   var y = yearOf(r);
-  if(selYear!=="ALL" && /^\d{4}$/.test(y) && y!==selYear){ selYear = y; selMonths = {}; monthOpen = false; }
+  if(Object.keys(selYears).length && /^\d{4}$/.test(y) && !selYears[y]){
+    if(onlySelYear()) selYears = {}; /* 只選一年：照舊版切到該筆年份 */
+    selYears[y] = true; /* 複選多年：把該筆年份加入複選，原本選的年份保留 */
+    selMonths = {}; monthOpen = false;
+  }
   flashId = id;
   if(flashTimer) clearTimeout(flashTimer);
   flashTimer = setTimeout(function(){
@@ -4214,7 +4226,7 @@ document.getElementById("addBtn").addEventListener("click", function(){
   var iso = today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
   var nr = {_id:"n"+Date.now(), date:iso, departure_date:null, return_date:null, airline:"", platform:"", route:"", amount:null, currency:"TWD", type:"購票", passengers:["LI"], per_person_amount:null, miles:null, miles_per_person:null, miles_program:null, note:"", cash_equivalent_per_person_twd:null, cash_equivalent_note:"", refunded:false, original_amount:null, refund_amount:null, user_hidden:false};
   flights.unshift(nr);
-  selYear = yearOf(nr); selMonths = {}; monthOpen = false; selType["購票"]=true;
+  selYears = {}; if(/^\d{4}$/.test(yearOf(nr))) selYears[yearOf(nr)] = true; selMonths = {}; monthOpen = false; selType["購票"]=true;
   editReturnScroll = captureScroll();
   editingId = nr._id; editingIsNew = true; armedDelete = null; groupEditKey = null; armedGroupDel = null;
   renderFilters(); render();
@@ -4228,7 +4240,7 @@ document.getElementById("resetBtn").addEventListener("click", function(){
   resetArmed=false; btn.textContent="還原";
   try{ localStorage.removeItem(LS_KEY); localStorage.removeItem(MERGE_KEY); localStorage.removeItem("li-flights-merge-152"); localStorage.removeItem("li-flights-upgrade-152c"); localStorage.removeItem("li-flights-ca-lee-hk-force-v2"); localStorage.removeItem("li-flights-sync156-add"); }catch(e){}
   flights = normalize(applyAuditSync156(forceRestoreCaLeeHk(JSON.parse(JSON.stringify(INITIAL_DATA)))));
-  selYear = "ALL"; selMonths = {}; monthOpen = false;
+  selYears = {}; selMonths = {}; monthOpen = false;
   selPax = {LI:true, LEE:false, WENG:false};
   selType = {"購票":true,"里程兌換":true,"改票":true,"升艙":true,"退票":true,"其他費用":true};
   armedDelete=null; editingId=null; editingIsNew=false; flashId=null; renderFilters(); render();
