@@ -286,6 +286,10 @@ body.route-names-on .route-codes.xfer .sep{flex:none}
 .route-codes.twoline.wrapok .rline{flex-wrap:wrap;justify-content:flex-start}
 /* 固定字級下放不下又切不了兩行時：航點整組自然換行、字級不變 */
 .route-codes.wrapany{flex-wrap:wrap !important}
+/* 展開寬版（可用寬 >=500px）航線一行（fitRoutes 加 .widefit）：先收緊箭頭間距（5px→2px）與代碼／城市名間距（4px→2px），仍放不下才逐級縮字到一行放下為止（下限 12px），不切兩行；窄版不套用、維持原本自然換行 */
+.route-codes.widefit{flex-wrap:nowrap}
+.route-codes.widefit .sep{margin:0 2px}
+.route-codes.widefit .zh,.route-codes.widefit .en{margin-left:2px}
 /* 航班號列太擠時分兩行（fitSegs 加 .split2）：約一半一半（--per＝每行格數），每格撐展、兩行都填滿寬度；寬畫面格寬足夠時維持一行 */
 .seg-row.split2{flex-wrap:wrap}
 .seg-row.split2 .seg-cell{flex:1 1 calc((100% - (var(--per,2) - 1) * 5px) / var(--per,2))}
@@ -3663,7 +3667,8 @@ function render(){
    間距全頁以帛琉卡為標準固定（箭頭 5px 貼近、代碼與中文名 4px）：不撐開成大空格、也不收緊到箭頭壓字，任何卡都一樣；
    固定字級下一行放不下的航線照寬度自然塞滿換行（naturalWrap：貪婪填滿、不強制切點，最後一行只剩 1 個航點時才把切點往前挪讓它至少 2 個），兩行同字級、轉機與直飛同字級，字級固定不縮；切不了行才讓航點整組自然換行，代碼與中文名同列不拆、中文名不隱藏。
    例外一：8 航點以上的長航線走 tryLongWrap——字級逐級微縮、間距收緊、固定中點切兩行（去程／回程各一行），不塞成三行；直飛與一般轉機不套用、字級維持統一。
-   例外二（使用者 2026-12-14 更正）：只開一種語言（只開中文或只開英文代碼，兩種都一樣）時，航線字級以 24px 為上限（比雙語大一號），但絕不放大超過能一行放下的大小——24px 一行放不下（例：TPE→BKK→LHR→BKK→TPE、台北→曼谷→倫敦→曼谷→台北）就逐級縮小到一行放得下為止（下限 14px），能一行就一行、不因放大而分行；縮到下限仍放不下的超長航線才換行（8 航點以上走 tryLongWrap 兩行、其餘以正常 20px naturalWrap），換行時不再放大字級。雙語全開維持上面固定 20px 的定版不變。 */
+   例外二（使用者 2026-12-14 晚更正）：展開寬版（航線可用寬 >=500px，例：折疊機展開／橫向）航線必須一行——20px 放不下時先收緊箭頭與代碼間距（.widefit），仍放不下逐級縮字（0.5px 一級、下限 12px）到一行放下，不切兩行（西班牙／義大利 8–9 航點在展開寬也一行）；窄版（<500px）維持上面固定字級自然換行、台北留第二行可以。
+   例外三（使用者 2026-12-14 更正）：只開一種語言（只開中文或只開英文代碼，兩種都一樣）時，航線字級以 24px 為上限（比雙語大一號），但絕不放大超過能一行放下的大小——24px 一行放不下（例：TPE→BKK→LHR→BKK→TPE、台北→曼谷→倫敦→曼谷→台北）就逐級縮小到一行放得下為止（下限 14px），能一行就一行、不因放大而分行；縮到下限仍放不下的超長航線才換行（8 航點以上走 tryLongWrap 兩行、其餘以正常 20px naturalWrap），換行時不再放大字級。雙語全開維持上面固定 20px 的定版不變。 */
 /* 多行航線的拆／還原：拆線時依 naturalWrap 算出的切點把航點分到多個 .rline，邊界箭頭留作前一行結尾的延續箭頭；還原時依原順序攤平，fitRoutes 每次都先還原再重新量測，所以寬畫面會自動回到一行 */
 function unsplitRoute(el){
   var lines = el.querySelectorAll(".rline");
@@ -3674,7 +3679,7 @@ function unsplitRoute(el){
   }
   var trails = el.querySelectorAll(".sep.trail");
   for(var j=0;j<trails.length;j++) trails[j].classList.remove("trail");
-  el.classList.remove("twoline","tight","wrapok","wrapany","long");
+  el.classList.remove("twoline","tight","wrapok","wrapany","long","widefit");
 }
 /* 依切點把航點分到多行 .rline：breaks＝每行最後一個航點的索引（最後一行不用給）；行界的箭頭以 .trail 留在前一行結尾（延續箭頭），與自然換行時箭頭留在行尾的樣子一致 */
 function splitRouteMulti(el, breaks){
@@ -3805,7 +3810,8 @@ function fitSegs(){
 function fitRoutes(){
   var els = document.querySelectorAll(".route-codes");
   function contentWOf(el){
-    el.classList.add("measuring");
+    var tightW = el.classList.contains("widefit");
+    if(!tightW) el.classList.add("measuring");
     var wsum = 0;
     for(var j=0;j<el.children.length;j++){
       var ch = el.children[j];
@@ -3813,7 +3819,7 @@ function fitRoutes(){
       var csm = window.getComputedStyle(ch);
       wsum += (parseFloat(csm.marginLeft)||0) + (parseFloat(csm.marginRight)||0);
     }
-    el.classList.remove("measuring");
+    if(!tightW) el.classList.remove("measuring");
     return wsum;
   }
   function availWOf(el){
@@ -3846,22 +3852,42 @@ function fitRoutes(){
     if(!cw) continue;
     var w0 = contentWOf(el);
     if(w0 <= cw + 1){
-      /* 單語且一行放得下：鎖 nowrap，次像素誤差也不准把航點擠到下一行 */
-      if(singleLang) el.style.flexWrap = "nowrap";
+      /* 一行放得下：鎖 nowrap，次像素誤差也不准把航點擠到下一行（展開變寬後回到一行就停在一行） */
+      el.style.flexWrap = "nowrap";
       continue;
     }
     if(singleLang){
-      /* 先依寬度比例估一級，再逐級實測縮小到一行放得下（箭頭間距與類型標籤不隨字級縮放，所以要實測驗證、不能只靠比例） */
+      if(cw >= 500) el.classList.add("widefit");
+      /* 先依寬度比例估一級，再逐級實測縮小到一行放得下（箭頭間距與類型標籤不隨字級縮放，所以要實測驗證、不能只靠比例）；展開寬版下限降到 12px、保證一行，窄版下限 14px */
+      var singleMin = (cw >= 500) ? 12 : SINGLE_MIN_PX;
       var fitPx = Math.floor(SINGLE_PX * cw / w0 * 2) / 2;
       if(fitPx > SINGLE_PX - 0.5) fitPx = SINGLE_PX - 0.5;
       var fitted = false;
-      while(fitPx >= SINGLE_MIN_PX){
+      while(fitPx >= singleMin){
         el.style.fontSize = fitPx + "px";
         if(contentWOf(el) <= cw){ fitted = true; break; }
         fitPx -= 0.5;
       }
       if(fitted){ el.style.flexWrap = "nowrap"; continue; }
+      el.classList.remove("widefit");
       el.style.fontSize = SINGLE_PX + "px";
+    }
+    if(!singleLang && cw >= 500){
+      /* 展開寬版一行：先收緊間距（.widefit）量一次，仍放不下逐級縮字到一行放下（下限 12px）；真的縮到下限還放不下才退回下面的兩行切法 */
+      el.classList.add("widefit");
+      var wT = contentWOf(el);
+      if(wT <= cw){ el.style.flexWrap = "nowrap"; continue; }
+      var fitPxW = Math.floor(ROUTE_PX * cw / wT * 2) / 2;
+      if(fitPxW > ROUTE_PX - 0.5) fitPxW = ROUTE_PX - 0.5;
+      var fittedW = false;
+      while(fitPxW >= 12){
+        el.style.fontSize = fitPxW + "px";
+        if(contentWOf(el) <= cw){ fittedW = true; break; }
+        fitPxW -= 0.5;
+      }
+      if(fittedW){ el.style.flexWrap = "nowrap"; continue; }
+      el.classList.remove("widefit");
+      el.style.fontSize = ROUTE_PX + "px";
     }
     if(tryLongWrap(el, cw, singleLang ? LONG_SIZES_SINGLE : null)) continue;
     if(naturalWrap(el, cw, ROUTE_PX)) continue;
@@ -3953,14 +3979,20 @@ function scheduleFit(){
 }
 window.addEventListener("resize", scheduleFit);
 window.addEventListener("orientationchange", scheduleFit);
+window.addEventListener("pageshow", scheduleFit);
+if(window.matchMedia){ var mqWide = window.matchMedia("(min-width: 500px)"); if(mqWide.addEventListener) mqWide.addEventListener("change", scheduleFit); else if(mqWide.addListener) mqWide.addListener(scheduleFit); }
 if(window.visualViewport) window.visualViewport.addEventListener("resize", scheduleFit);
 if(window.ResizeObserver){
   var wrapEl = document.querySelector(".wrap");
   var lastWrapW = wrapEl ? wrapEl.clientWidth : 0;
-  if(wrapEl) new ResizeObserver(function(){
-    var w = wrapEl.clientWidth;
-    if(Math.abs(w - lastWrapW) > 1){ lastWrapW = w; scheduleFit(); }
-  }).observe(wrapEl);
+  if(wrapEl){
+    var roFit = new ResizeObserver(function(){
+      var w = wrapEl.clientWidth;
+      if(Math.abs(w - lastWrapW) > 1){ lastWrapW = w; scheduleFit(); }
+    });
+    roFit.observe(wrapEl);
+    roFit.observe(document.documentElement);
+  }
 }
 window.addEventListener("load", function(){ fitRoutes(); fitSegs(); fitFlags(); });
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ fitRoutes(); fitSegs(); fitFlags(); });
