@@ -40,11 +40,11 @@
   }
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
+html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable;overflow-anchor:none}
 body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:15px;line-height:1.55;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
 html,body{overflow-x:hidden;overflow-x:clip}
 button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
-/* 整頁（卡片、年份列與下方內容）維持全寬：左右固定 14px，不套 safe-area-inset-right，避免右側狀態列把整頁往內縮；避開狀態列只做在頁首 .summary（見下方） */
+/* 整頁（卡片與下方內容）維持全寬：左右固定 14px，不套 safe-area-inset-right，避免右側狀態列把整頁往內縮；避開狀態列只做在頁首 .summary 與年份列右邊的排序＋設定（見下方） */
 .wrap{max-width:900px;margin:0 auto;padding:18px 14px 48px 14px}
 .num{font-variant-numeric:tabular-nums;letter-spacing:.01em}
 
@@ -70,7 +70,9 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 @media (max-width:560px){.sum-icon{width:48px;height:48px;border-radius:12px}.sum-icon img{width:41px;height:41px}.summary{gap:7px}}
 .sum-grid{display:flex;flex-wrap:nowrap;gap:10px 28px;align-items:stretch}
 .sum-item{flex:1 1 0;min-width:0}
-.summary .sum-item:first-child{flex:1.2 1 0}
+/* 台幣／里程總額字級固定原本大小、不縮字（fitSummary 不再縮）：里程欄只占自己文字寬，剩下的寬全給台幣欄，兩欄不重疊、右緣仍避開狀態列 */
+.summary .sum-item:first-child{flex:1 1 auto}
+#sumMilesItem{flex:0 1 auto}
 .sum-item .sub .pend-line{display:block}
 /* 筆數：圖標右邊橫向一行（標籤、數字、待補小字同一行），不套用下方欄位的固定列高 */
 .summary .sum-item.sum-count-inline{flex:none;display:flex;align-items:baseline;gap:8px;min-width:0}
@@ -108,11 +110,13 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 #sumMilesItem{transition:none}
 #sumMilesItem.cash-eq-hidden{display:none}
 /* iPhone Duo 右邊是狀態列區域，但只擋右上角：右側內縮只做在頁首里程總額與底線（--sum-r 同步控制兩者右緣），
-   內縮只留剛好避開狀態列的一點（約 14vw、56–68px），不要縮太多；年份列、設定、卡片維持全寬不動。
+   內縮只留剛好避開狀態列的一點（約 14vw、56–68px），不要縮太多；卡片與下方內容維持全寬不動。
+   年份列右邊的排序＋設定同樣往左避開狀態列：.ytabs-wrap 加同一份右內縮，設定右緣與里程總額／底線右緣切齊，年份本身在剩下的寬度內橫向捲動。
    系統有回報 safe-area-inset-right 且比這個大時以它為準、不重複扣。
-   寬桌面版面置中、右邊已有留白，不再額外內縮。邊距吃掉的寬度由 fitSummary 依實際欄寬縮字級補回，不溢出 */
+   寬桌面版面置中、右邊已有留白，不再額外內縮。總額字級固定不縮，靠欄寬分配（里程欄只占文字寬）放得下 */
 @media (max-width:1024px){
   .summary{--sum-r:calc(2px + max(env(safe-area-inset-right,0px),clamp(56px,14vw,68px)));padding-right:var(--sum-r)}
+  .ytabs-wrap{padding-right:calc(2px + max(env(safe-area-inset-right,0px),clamp(56px,14vw,68px)))}
 }
 .miles-breakdown.cash-eq-hidden{visibility:hidden;pointer-events:none}
 
@@ -464,7 +468,8 @@ select.fld{appearance:auto}
 @media (max-width:560px){
   .sum-grid{flex-wrap:nowrap;gap:4px 10px;align-items:stretch}
   .sum-item{flex:1 1 0;min-width:0}
-  .summary .sum-item:first-child{flex:1.2 1 0}
+  .summary .sum-item:first-child{flex:1 1 auto}
+  #sumMilesItem{flex:0 1 auto}
   .sum-item .lab{font-size:11px;line-height:1.35}
   #sumMilesItem .lab{font-size:11px}
   .sum-item .big{font-size:21px}
@@ -928,6 +933,7 @@ var groupMembers = {}; /* 每次 render 由 groupCardHTML 登記：合併卡 key
 var tripForced = {};
 var editingId = null;
 var editingIsNew = false;
+var editReturnScroll = null; /* 按編輯當下的捲動位置：打開編輯不跳位，取消／確定回到這個原位置（render 整批換掉清單時瀏覽器會自己調整捲動，靠它拉回） */
 var flashId = null;
 var openNotes = {}; /* 備註展開狀態（僅本次開啟期間的畫面狀態，不存檔）：預設全收合，點展開圖標才顯示 */
 var milesOpen = false; /* 里程計畫小計展開狀態（同上，僅本次開啟期間） */
@@ -3836,25 +3842,12 @@ function fitRoutes(){
     el.classList.add("wrapany");
   }
 }
-/* 頁首金額防重疊：切換年份後總額位數改變，金額字若寬於自己的欄位就只縮該欄字級到放得下為止，欄位位置與列高不動、絕不溢出疊到隔壁欄 */
+/* 頁首總額字級固定原本大小（台幣 34px／里程 23px，窄寬 21px／17px）、不縮字：清掉舊版 fitSummary 留下的 inline 字級即可；
+   放得下靠欄寬分配——里程欄只占自己文字寬、台幣欄拿剩下的寬（見 .sum-grid），右緣仍避開狀態列。
+   現金等值開啟時紫色標籤與台幣金額同一行靠右：放不下只縮標籤字級，台幣總額不縮 */
 function fitSummary(){
   var els = document.querySelectorAll(".sum-item .big");
-  for(var i=0;i<els.length;i++){
-    var el = els[i];
-    el.style.fontSize = "";
-    var w = el.clientWidth;
-    if(!w) continue;
-    for(var pass=0; pass<4; pass++){
-      var sw = el.scrollWidth;
-      if(sw <= w) break;
-      var cur = parseFloat(window.getComputedStyle(el).fontSize)||20;
-      var next = Math.floor(cur * w / sw * 0.99);
-      if(next >= cur) next = cur - 1;
-      el.style.fontSize = Math.max(11, next) + "px";
-      if(next <= 11) break;
-    }
-  }
-  /* 現金等值開啟時：紫色標籤與台幣金額同一行（.big-row），兩者加起來放不下時一起縮小字級，維持同一行靠右、不換行、不超出 */
+  for(var i=0;i<els.length;i++) els[i].style.fontSize = "";
   var row = document.querySelector(".big-row");
   var twd = document.getElementById("sumTwd");
   var tag = document.getElementById("sumCashEqTag");
@@ -3866,15 +3859,11 @@ function fitSummary(){
       for(var p=0; p<5; p++){
         var total = twd.offsetWidth + tag.offsetWidth + gap;
         if(total <= rw) break;
-        var ratio = (rw / total) * 0.99;
-        var curT = parseFloat(window.getComputedStyle(twd).fontSize) || 21;
         var curG = parseFloat(window.getComputedStyle(tag).fontSize) || 11;
-        var nextT = Math.floor(curT * ratio), nextG = Math.floor(curG * ratio);
-        if(nextT >= curT) nextT = curT - 1;
+        var nextG = Math.floor(curG * (rw / total) * 0.99);
         if(nextG >= curG) nextG = curG - 1;
-        twd.style.fontSize = Math.max(11, nextT) + "px";
         tag.style.fontSize = Math.max(9, nextG) + "px";
-        if(nextT <= 11 && nextG <= 9) break;
+        if(nextG <= 9) break;
       }
     }
   }
@@ -3928,10 +3917,25 @@ function fitFlags(){
   }
 }
 var fitTimer = null;
-window.addEventListener("resize", function(){
+function fitAll(){ fitRoutes(); fitSegs(); fitFlags(); fitSummary(); }
+/* 寬度一變航線就要跟著重算（展開／收合、旋轉、縮放）：window resize 在主畫面 App 展開時可能不觸發、或觸發時版面寬還沒定版，
+   所以另外聽 visualViewport／orientationchange，並用 ResizeObserver 直接盯 .wrap 的實際寬度——寬真的變了就重算，定版後再補算一次。
+   國旗列與航班號列是純 CSS 會自己跟著變，航線列靠 JS 量測，漏掉重算就會只有它沒變（例：展開後仍停在窄寬的兩行切法） */
+function scheduleFit(){
   if(fitTimer) clearTimeout(fitTimer);
-  fitTimer = setTimeout(function(){ fitRoutes(); fitSegs(); fitFlags(); fitSummary(); }, 120);
-});
+  fitTimer = setTimeout(function(){ fitAll(); setTimeout(fitAll, 350); }, 80);
+}
+window.addEventListener("resize", scheduleFit);
+window.addEventListener("orientationchange", scheduleFit);
+if(window.visualViewport) window.visualViewport.addEventListener("resize", scheduleFit);
+if(window.ResizeObserver){
+  var wrapEl = document.querySelector(".wrap");
+  var lastWrapW = wrapEl ? wrapEl.clientWidth : 0;
+  if(wrapEl) new ResizeObserver(function(){
+    var w = wrapEl.clientWidth;
+    if(Math.abs(w - lastWrapW) > 1){ lastWrapW = w; scheduleFit(); }
+  }).observe(wrapEl);
+}
 window.addEventListener("load", function(){ fitRoutes(); fitSegs(); fitFlags(); });
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ fitRoutes(); fitSegs(); fitFlags(); });
 
@@ -4071,11 +4075,18 @@ function applyEditFields(card, r){
   }
   recalcPer(r);
 }
+function captureScroll(){ return window.pageYOffset || document.documentElement.scrollTop || 0; }
+function restoreScroll(y){
+  if(y==null) return;
+  window.scrollTo(0, y);
+  if(window.requestAnimationFrame) requestAnimationFrame(function(){ window.scrollTo(0, y); });
+  setTimeout(function(){ window.scrollTo(0, y); }, 60);
+}
 function confirmEdit(card){
   var id = card.getAttribute("data-id");
   var r = findRec(id);
   editingId = null; editingIsNew = false; armedDelete = null;
-  if(!r){ render(); return; }
+  if(!r){ render(); restoreScroll(editReturnScroll); editReturnScroll = null; return; }
   applyEditFields(card, r);
   save();
   var y = yearOf(r);
@@ -4088,6 +4099,7 @@ function confirmEdit(card){
     if(c){ c.classList.remove("flash"); var tag = c.querySelector(".saved-tag"); if(tag) tag.parentNode.removeChild(tag); }
   }, 2200);
   renderFilters(); render();
+  restoreScroll(editReturnScroll); editReturnScroll = null;
 }
 /* 合併卡整卡編輯確定：卡內每筆有編輯表單的子筆逐筆套用欄位，一次存檔 */
 function confirmGroupEdit(article){
@@ -4112,6 +4124,7 @@ function confirmGroupEdit(article){
     }, 2200);
   }
   renderFilters(); render();
+  restoreScroll(editReturnScroll); editReturnScroll = null;
 }
 function cancelEdit(card){
   var id = card.getAttribute("data-id");
@@ -4120,6 +4133,7 @@ function cancelEdit(card){
   }
   editingId = null; editingIsNew = false; armedDelete = null;
   renderFilters(); render();
+  restoreScroll(editReturnScroll); editReturnScroll = null;
 }
 listEl.addEventListener("click", function(e){
   var noteBtn = e.target.closest ? e.target.closest("[data-note]") : null;
@@ -4161,8 +4175,9 @@ listEl.addEventListener("click", function(e){
   }
   var gcard = e.target.closest ? e.target.closest("[data-gid]") : null;
   if(e.target.closest && e.target.closest("[data-gedit]") && gcard){
+    editReturnScroll = captureScroll();
     groupEditKey = gcard.getAttribute("data-gid"); armedGroupDel = null; editingId = null; editingIsNew = false; armedDelete = null;
-    render(); return;
+    render(); restoreScroll(editReturnScroll); return;
   }
   if(e.target.closest && e.target.closest("[data-gdel-cancel]") && gcard){ armedGroupDel = null; render(); return; }
   if(e.target.closest && e.target.closest("[data-gdel]") && gcard){
@@ -4174,12 +4189,14 @@ listEl.addEventListener("click", function(e){
     save(); renderFilters(); render(); return;
   }
   if(e.target.closest && e.target.closest("[data-gconfirm]") && gcard){ confirmGroupEdit(gcard); return; }
-  if(e.target.closest && e.target.closest("[data-gcancel]") && gcard){ groupEditKey = null; render(); return; }
+  if(e.target.closest && e.target.closest("[data-gcancel]") && gcard){ groupEditKey = null; render(); restoreScroll(editReturnScroll); editReturnScroll = null; return; }
   if(e.target.closest && e.target.closest("[data-confirm]") && card){ confirmEdit(card); return; }
   if(e.target.closest && e.target.closest("[data-cancel]") && card){ cancelEdit(card); return; }
   if(e.target.closest && e.target.closest("[data-edit]") && card){
+    editReturnScroll = captureScroll();
     editingId = card.getAttribute("data-id"); editingIsNew = false; armedDelete = null; groupEditKey = null; armedGroupDel = null;
     render();
+    restoreScroll(editReturnScroll);
     return;
   }
   if(e.target.closest && e.target.closest("[data-del-cancel]") && card){
@@ -4198,6 +4215,7 @@ document.getElementById("addBtn").addEventListener("click", function(){
   var nr = {_id:"n"+Date.now(), date:iso, departure_date:null, return_date:null, airline:"", platform:"", route:"", amount:null, currency:"TWD", type:"購票", passengers:["LI"], per_person_amount:null, miles:null, miles_per_person:null, miles_program:null, note:"", cash_equivalent_per_person_twd:null, cash_equivalent_note:"", refunded:false, original_amount:null, refund_amount:null, user_hidden:false};
   flights.unshift(nr);
   selYear = yearOf(nr); selMonths = {}; monthOpen = false; selType["購票"]=true;
+  editReturnScroll = captureScroll();
   editingId = nr._id; editingIsNew = true; armedDelete = null; groupEditKey = null; armedGroupDel = null;
   renderFilters(); render();
   var card = document.querySelector('[data-id="'+nr._id+'"]');
