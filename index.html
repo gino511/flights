@@ -121,7 +121,7 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
    上方另以 env(safe-area-inset-top) 配合 .wrap 的 padding-top。總額字級固定不縮，靠欄寬分配放得下。
    「設定／排序／年份」列在總額列下方，任何情況全寬靠右、不內縮；卡片與下方內容同樣維持全寬。 */
 @media (max-width:599px) and (orientation:portrait){
-  .summary{--sum-r:max(calc(var(--safe-r) + clamp(0px,calc(var(--safe-r) * 999),12px)),clamp(54px,16vw,78px))}
+  .summary{--sum-r:max(var(--safe-r),clamp(42px,13vw,64px));--sum-line-ext:28px}
 }
 @media (min-width:600px) and (max-width:1100px) and (orientation:landscape){
   .summary{--sum-r:max(calc(var(--safe-r) + clamp(0px,calc(var(--safe-r) * 999),12px)),clamp(34px,5.5vw,50px));--sum-line-ext:24px}
