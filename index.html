@@ -26,6 +26,10 @@
   --miles:#6d28a8; --miles-bg:#f1eafd;
   --cabF-bg:#efe3b8; --cabF-tx:#6d4c00; --cabB-bg:#f3d9c8; --cabB-tx:#7a3b1e; --cabP-bg:#dbe4d2; --cabP-tx:#33512e; --cabE-bg:#eae5db;
   --shadow:0 1px 2px rgba(16,24,40,.05);
+  /* safe-area 指示（viewport-fit=cover）：有狀態列／瀏海覆蓋的裝置才回報 >0；一般裝置為 0、頁首不內縮。
+     抽成變數方便模擬驗證（覆寫 --safe-r 即可測內縮邏輯，不必真的有瀏海機） */
+  --safe-r:env(safe-area-inset-right,0px);
+  --safe-t:env(safe-area-inset-top,0px);
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -45,13 +49,13 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC",
 html,body{overflow-x:hidden;overflow-x:clip}
 button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
 /* 整頁（卡片與下方內容）維持全寬：左右固定 14px，不套 safe-area-inset-right，避免右側狀態列把整頁往內縮；避開狀態列只做在頁首總額列 .summary，年份／排序／設定列維持全寬靠右（見下方） */
-.wrap{max-width:900px;margin:0 auto;padding:18px 14px 48px 14px}
+.wrap{max-width:900px;margin:0 auto;padding:max(18px,calc(var(--safe-t) + 4px)) 14px 48px 14px}
 .num{font-variant-numeric:tabular-nums;letter-spacing:.01em}
 
 /* summary */
-.summary{--sum-r:0px;position:relative;padding:4px 2px 6px;display:flex;flex-direction:column;flex-wrap:nowrap;gap:8px;align-items:stretch}
+.summary{--sum-r:0px;--sum-line-ext:16px;position:relative;padding:4px calc(2px + var(--sum-r)) 6px 2px;display:flex;flex-direction:column;flex-wrap:nowrap;gap:8px;align-items:stretch}
 /* 頁首底線不用 border（border 會整條穿到最右邊、壓到狀態列底下），改用 ::after：右端比里程總額右緣再往右拉長 16px（離狀態列還有距離），仍停在狀態列之前 */
-.summary::after{content:"";position:absolute;left:0;right:max(0px,calc(var(--sum-r) - 16px));bottom:0;height:2px;background:var(--text)}
+.summary::after{content:"";position:absolute;left:0;right:max(0px,calc(var(--sum-r) - var(--sum-line-ext)));bottom:0;height:2px;background:var(--text)}
 .miles-toggle{appearance:none;-webkit-appearance:none;border:none;background:transparent;color:var(--muted);font:inherit;font-size:11px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:20px;height:19px;min-height:19px;padding:0;margin:0;border-radius:6px;flex:none}
 .miles-toggle:hover{background:var(--surface2);color:var(--text)}
 .miles-breakdown{flex:none;width:340px;max-width:100%;margin-left:auto;border-top:1px dashed var(--line);padding-top:8px;display:flex;flex-direction:column;gap:4px}
@@ -109,14 +113,18 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 @media (max-width:560px){.ce-head-tag{font-size:10.5px;padding:2px 7px}.big-row{gap:6px}}
 #sumMilesItem{transition:none}
 #sumMilesItem.cash-eq-hidden{display:none}
-/* iPhone Duo 展開時右邊是狀態列區域，但只擋右上角：右側內縮只做在頁首里程總額與底線（--sum-r 同步控制兩者右緣），
-   且依寬度調整、不是固定內縮——只有寬版（展開，>=600px）才內縮，內縮只留剛好避開狀態列的一點（約 14vw、56–68px），不要縮太多；
-   一般手機窄版（<600px）右邊沒有狀態列，不內縮：總額與底線維持全寬、右緣與卡片及年份／排序／設定列對齊，非 Duo 使用者不會看到縮排。
-   卡片與下方內容任何寬度都維持全寬不動；年份／排序／設定列任何寬度都不內縮：維持全寬，設定右緣貼齊正常右邊距（與卡片同寬、靠右邊），年份本身在剩下的寬度內橫向捲動。
-   系統有回報 safe-area-inset-right 且比這個大時以它為準、不重複扣。
-   寬桌面版面置中、右邊已有留白，不再額外內縮。總額字級固定不縮，靠欄寬分配（里程欄只占文字寬）放得下 */
-@media (min-width:600px) and (max-width:1024px){
-  .summary{--sum-r:calc(2px + max(env(safe-area-inset-right,0px),clamp(56px,14vw,68px)));padding-right:var(--sum-r)}
+/* 頁首總額列避開右上狀態列：用寬度＋方向（aspect）分三態，配合 env(safe-area-inset-right)（系統回報更大時以它為準），
+   視窗／方向改變時 media query 即時重算、不固定死一個內縮值：
+   1) 摺疊直式（窄寬度、直向）：右上角有時間／狀態覆蓋，總額列右內縮較多避開；
+   2) 展開橫向（寬、橫向 aspect>1）：一樣要避，但內縮比摺疊小、底線再往右拉長一點（--sum-line-ext 加大）；
+   3) 展開直式（寬、直向）與寬桌面：狀態列在上方，總額列不右內縮、全寬靠右，右緣與設定列／卡片對齊。
+   上方另以 env(safe-area-inset-top) 配合 .wrap 的 padding-top。總額字級固定不縮，靠欄寬分配放得下。
+   「設定／排序／年份」列在總額列下方，任何情況全寬靠右、不內縮；卡片與下方內容同樣維持全寬。 */
+@media (max-width:599px) and (orientation:portrait){
+  .summary{--sum-r:max(calc(var(--safe-r) + clamp(0px,calc(var(--safe-r) * 999),12px)),clamp(54px,16vw,78px))}
+}
+@media (min-width:600px) and (max-width:1100px) and (orientation:landscape){
+  .summary{--sum-r:max(calc(var(--safe-r) + clamp(0px,calc(var(--safe-r) * 999),12px)),clamp(34px,5.5vw,50px));--sum-line-ext:24px}
 }
 .miles-breakdown.cash-eq-hidden{visibility:hidden;pointer-events:none}
 
@@ -396,6 +404,25 @@ body.cab-text-off .seg-cab-letter{display:none}
 input[data-field="date"].fld,input[data-field="departure_date"].fld{width:100%;box-sizing:border-box}
 .fld:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
 select.fld{appearance:auto}
+/* 航段編輯器：航點列（城市／國家／機場代碼）與航段列（航班號＋日期）交錯，航線由航點自動組成、不用自己打整串 */
+.seg-editor{display:flex;flex-direction:column;gap:6px}
+.seg-point{display:flex;align-items:center;gap:6px;min-width:0}
+.seg-point .fld{flex:1 1 auto;min-width:0}
+.seg-point-tag{flex:none;font-size:11.5px;font-weight:700;color:var(--muted);width:34px;text-align:center}
+.seg-resolved{flex:none;font-size:12px;color:var(--muted);white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}
+.seg-leg{display:flex;align-items:center;gap:6px;min-width:0;padding-left:40px}
+.seg-leg .fld{min-width:0}
+.seg-leg .seg-fno-in{flex:1 1 0;text-transform:uppercase}
+.seg-leg .seg-date-in{flex:1.2 1 0}
+.seg-leg-tag{flex:none;font-size:11.5px;color:var(--faint);white-space:nowrap}
+.seg-del{flex:none;appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:8px;width:32px;height:32px;min-height:32px;padding:0;font:inherit;font-size:14px;line-height:1;cursor:pointer}
+.seg-add{align-self:flex-start;appearance:none;border:1px dashed var(--line);background:transparent;color:var(--accent-strong);border-radius:9px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;min-height:34px}
+.seg-preview{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface2);min-width:0;overflow:hidden}
+.seg-preview .route-head{margin:0}
+.ce-auto{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--miles-bg);color:var(--text);font-size:13.5px;line-height:1.5;min-width:0;overflow-wrap:anywhere}
+.ce-auto b{font-weight:900}
+.ce-auto .ce-auto-sub{display:block;font-size:12px;color:var(--muted)}
+@media (max-width:560px){.seg-leg{padding-left:0}.seg-point-tag{width:30px}.seg-resolved{max-width:38%}}
 .pax-edit{display:flex;flex-wrap:wrap;gap:6px}
 .pax-edit .chip{min-height:36px;padding:4px 10px;font-size:13px}
 .card-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
@@ -2054,9 +2081,10 @@ function applyEgyptF92Force(arr){
 function applyAuditSync156(arr){
   if(!Array.isArray(arr)) return arr;
   function paxEq(r, want){ var p = r.passengers||[]; return p.length===want.length && want.every(function(k){ return p.indexOf(k)>=0; }); }
+  var DROP156 = {"台北-福州-台北松山|2027-01-13":1,"台北-香港-加德滿都-香港-台北|2027-02-20":1,"台北-青島-台北|2027-04-04":1,"台北-香港-墨爾本-香港-台北|2027-06-09":1};
   var out = arr.filter(function(r){
-    var rt = String(r.route||"");
-    return !(rt.indexOf("福州")>=0 || rt.indexOf("加德滿都")>=0 || rt.indexOf("青島")>=0 || rt.indexOf("墨爾本")>=0);
+    /* 只刪已定版刪除的那四趟（航線＋出發日完全相同）；使用者自己新增到福州／加德滿都／青島／墨爾本的紀錄要留得住，不能整城封殺 */
+    return !DROP156[(r.route||"")+"|"+(r.departure_date||"")];
   });
   var firstAdd = false;
   try{ firstAdd = localStorage.getItem("li-flights-sync156-add")!=="1"; }catch(e){}
@@ -2113,8 +2141,8 @@ function applyAuditSync156(arr){
       if(r.amount==null || r.amount===0){ r.amount = 8305; r.currency = "TWD"; r.per_person_amount = 8305; }
       if(r.amount===8305){ r.departure_date = "2026-12-27"; r.return_date = "2026-12-28"; }
     }
-    /* 現金等值依據一律改為短句（只留計算數字） */
-    if(r.cash_equivalent_per_person_twd!=null) r.cash_equivalent_note = genCeNote156(r);
+    /* 現金等值依據一律改為短句（只留計算數字）；新增／編輯時自動計算的依據（含推估方式）保留、不覆蓋 */
+    if(r.cash_equivalent_per_person_twd!=null && !/自動計算|同趟現金|同航線里程|里程估值/.test(String(r.cash_equivalent_note||""))) r.cash_equivalent_note = genCeNote156(r);
   });
   /* 舊香港退票重複筆（LEE 單獨、金額 40,360）刪除 */
   out = out.filter(function(r){
@@ -2467,6 +2495,7 @@ function normalize(arr){
     if(r.user_hidden===undefined) r.user_hidden = false;
     if(r.original_amount===undefined) r.original_amount = null;
     if(r.refund_amount===undefined) r.refund_amount = null;
+    if(r.segments!==undefined && !Array.isArray(r.segments)) delete r.segments;
     return r;
   });
 }
@@ -2807,6 +2836,285 @@ function airLogoHTML(name){
   }
   return html;
 }
+/* ---------- 新增／編輯表單自動化：航點解析（國家／城市／機場代碼）、航段編輯器、里程現金等值自動計算 ----------
+   使用者打「尼泊爾」要自動帶出 🇳🇵 Nepal 與加德滿都 KTM、打 KTM 要自動帶城市中文，不用自己打國旗／英文／整串航線。
+   下面先把常見國家與機場補進 CITY／CODE_EN／FLAG_COUNTRY（只補缺的，不覆寫既有定版對照），
+   之後 parseRoute／國旗列／航線列全部照既有格式顯示（中文＋英文、TPE 台北 → KTM 加德滿都 → TPE 台北）。 */
+var EXTRA_CITY = [
+ ["高雄","KHH","","Kaohsiung"],["台中","RMQ","","Taichung"],["台南","TNN","","Tainan"],["嘉義","CYI","","Chiayi"],["花蓮","HUN","","Hualien"],["桃園","TPE","","Taipei"],
+ ["神戶","UKB","🇯🇵","Kobe"],["廣島","HIJ","🇯🇵","Hiroshima"],["鹿兒島","KOJ","🇯🇵","Kagoshima"],["熊本","KMJ","🇯🇵","Kumamoto"],["長崎","NGS","🇯🇵","Nagasaki"],["宮崎","KMI","🇯🇵","Miyazaki"],["大分","OIT","🇯🇵","Oita"],["北九州","KKJ","🇯🇵","Kitakyushu"],["佐賀","HSG","🇯🇵","Saga"],["新潟","KIJ","🇯🇵","Niigata"],["富山","TOY","🇯🇵","Toyama"],["靜岡","FSZ","🇯🇵","Shizuoka"],["茨城","IBR","🇯🇵","Ibaraki"],["青森","AOJ","🇯🇵","Aomori"],["秋田","AXT","🇯🇵","Akita"],["函館","HKD","🇯🇵","Hakodate"],["旭川","AKJ","🇯🇵","Asahikawa"],["帶廣","OBO","🇯🇵","Obihiro"],["釧路","KUH","🇯🇵","Kushiro"],["石垣島","ISG","🇯🇵","Ishigaki"],["德島","TKS","🇯🇵","Tokushima"],["高松","TAK","🇯🇵","Takamatsu"],["高知","KCZ","🇯🇵","Kochi"],["鳥取","TTJ","🇯🇵","Tottori"],["出雲","IZO","🇯🇵","Izumo"],["山口宇部","UBJ","🇯🇵","Yamaguchi Ube"],["奄美","ASJ","🇯🇵","Amami"],
+ ["仁川","ICN","🇰🇷","Seoul Incheon"],["金浦","GMP","🇰🇷","Seoul Gimpo"],["首爾金浦","GMP","🇰🇷","Seoul Gimpo"],["光州","KWJ","🇰🇷","Gwangju"],["蔚山","USN","🇰🇷","Ulsan"],["務安","MWX","🇰🇷","Muan"],["襄陽","YNY","🇰🇷","Yangyang"],
+ ["天津","TSN","🇨🇳","Tianjin"],["南京","NKG","🇨🇳","Nanjing"],["杭州","HGH","🇨🇳","Hangzhou"],["武漢","WUH","🇨🇳","Wuhan"],["西安","XIY","🇨🇳","Xian"],["昆明","KMG","🇨🇳","Kunming"],["桂林","KWL","🇨🇳","Guilin"],["三亞","SYX","🇨🇳","Sanya"],["大連","DLC","🇨🇳","Dalian"],["瀋陽","SHE","🇨🇳","Shenyang"],["濟南","TNA","🇨🇳","Jinan"],["鄭州","CGO","🇨🇳","Zhengzhou"],["合肥","HFE","🇨🇳","Hefei"],["南昌","KHN","🇨🇳","Nanchang"],["太原","TYN","🇨🇳","Taiyuan"],["石家莊","SJW","🇨🇳","Shijiazhuang"],["呼和浩特","HET","🇨🇳","Hohhot"],["蘭州","LHW","🇨🇳","Lanzhou"],["烏魯木齊","URC","🇨🇳","Urumqi"],["拉薩","LXA","🇨🇳","Lhasa"],["貴陽","KWE","🇨🇳","Guiyang"],["南寧","NNG","🇨🇳","Nanning"],["煙台","YNT","🇨🇳","Yantai"],["威海","WEH","🇨🇳","Weihai"],["溫州","WNZ","🇨🇳","Wenzhou"],["泉州","JJN","🇨🇳","Quanzhou"],["揭陽","SWA","🇨🇳","Jieyang"],["珠海","ZUH","🇨🇳","Zhuhai"],["佛山","FUO","🇨🇳","Foshan"],["惠州","HUZ","🇨🇳","Huizhou"],["揚州","YTY","🇨🇳","Yangzhou"],["徐州","XUZ","🇨🇳","Xuzhou"],["鹽城","YNZ","🇨🇳","Yancheng"],["常州","CZX","🇨🇳","Changzhou"],["南通","NTG","🇨🇳","Nantong"],["洛陽","LYA","🇨🇳","Luoyang"],["敦煌","DNH","🇨🇳","Dunhuang"],["西雙版納","JHG","🇨🇳","Xishuangbanna"],["麗江","LJG","🇨🇳","Lijiang"],["大理","DLU","🇨🇳","Dali"],["張家界","DYG","🇨🇳","Zhangjiajie"],["黃山","TXN","🇨🇳","Huangshan"],["九寨溝","JZH","🇨🇳","Jiuzhaigou"],["稻城","DCY","🇨🇳","Daocheng"],["林芝","LZY","🇨🇳","Nyingchi"],["喀什","KHG","🇨🇳","Kashgar"],["伊寧","YIN","🇨🇳","Yining"],["阿勒泰","AAT","🇨🇳","Altay"],["吐魯番","TLQ","🇨🇳","Turpan"],["西寧","XNN","🇨🇳","Xining"],["銀川","INC","🇨🇳","Yinchuan"],["鄂爾多斯","DSN","🇨🇳","Ordos"],["包頭","BAV","🇨🇳","Baotou"],["海拉爾","HLD","🇨🇳","Hailar"],["滿洲里","NZH","🇨🇳","Manzhouli"],["長春","CGQ","🇨🇳","Changchun"],["延吉","YNJ","🇨🇳","Yanji"],["牡丹江","MDG","🇨🇳","Mudanjiang"],["佳木斯","JMU","🇨🇳","Jiamusi"],["大慶","DQA","🇨🇳","Daqing"],["齊齊哈爾","NDG","🇨🇳","Qiqihar"],["黑河","HEK","🇨🇳","Heihe"],["漠河","OHE","🇨🇳","Mohe"],
+ ["廊曼","DMK","🇹🇭","Bangkok Don Mueang"],["曼谷廊曼","DMK","🇹🇭","Bangkok Don Mueang"],["清萊","CEI","🇹🇭","Chiang Rai"],["甲米","KBV","🇹🇭","Krabi"],["蘇梅島","USM","🇹🇭","Koh Samui"],["合艾","HDY","🇹🇭","Hat Yai"],["烏隆他尼","UTH","🇹🇭","Udon Thani"],["孔敬","KKC","🇹🇭","Khon Kaen"],["烏汶","UBP","🇹🇭","Ubon Ratchathani"],["素叻他尼","URT","🇹🇭","Surat Thani"],["達叻","TDX","🇹🇭","Trat"],
+ ["大叻","DLI","🇻🇳","Da Lat"],["順化","HUI","🇻🇳","Hue"],["海防","HPH","🇻🇳","Hai Phong"],["芹苴","VCA","🇻🇳","Can Tho"],["芽莊金蘭","CXR","🇻🇳","Nha Trang"],["歸仁","UIH","🇻🇳","Quy Nhon"],["邦美蜀","BMV","🇻🇳","Buon Ma Thuot"],["榮市","VII","🇻🇳","Vinh"],["同海","VDH","🇻🇳","Dong Hoi"],
+ ["暹粒","REP","🇰🇭","Siem Reap"],["西哈努克","KOS","🇰🇭","Sihanoukville"],["龍坡邦","LPQ","🇱🇦","Luang Prabang"],["巴色","PKZ","🇱🇦","Pakse"],["沙灣拿吉","ZVK","🇱🇦","Savannakhet"],
+ ["蘭卡威","LGK","🇲🇾","Langkawi"],["怡保","IPH","🇲🇾","Ipoh"],["古晉","KCH","🇲🇾","Kuching"],["美里","MYY","🇲🇾","Miri"],["新山","JHB","🇲🇾","Johor Bahru"],["瓜拉丁加奴","TGG","🇲🇾","Kuala Terengganu"],["哥打峇魯","KBR","🇲🇾","Kota Bharu"],["關丹","KUA","🇲🇾","Kuantan"],["斗湖","TWU","🇲🇾","Tawau"],["山打根","SDK","🇲🇾","Sandakan"],["詩巫","SBW","🇲🇾","Sibu"],["民都魯","BTU","🇲🇾","Bintulu"],
+ ["泗水","SUB","🇮🇩","Surabaya"],["棉蘭","KNO","🇮🇩","Medan"],["日惹","YIA","🇮🇩","Yogyakarta"],["三寶壟","SRG","🇮🇩","Semarang"],["望加錫","UPG","🇮🇩","Makassar"],["巴厘巴板","BPN","🇮🇩","Balikpapan"],["坤甸","PNK","🇮🇩","Pontianak"],["巨港","PLM","🇮🇩","Palembang"],["北干巴魯","PKU","🇮🇩","Pekanbaru"],["巴淡島","BTH","🇮🇩","Batam"],["龍目島","LOP","🇮🇩","Lombok"],["納閩巴霍","LBJ","🇮🇩","Labuan Bajo"],["萬鴉老","MDC","🇮🇩","Manado"],
+ ["克拉克","CRK","🇵🇭","Clark"],["長灘島","MPH","🇵🇭","Boracay"],["卡利博","KLO","🇵🇭","Kalibo"],["公主港","PPS","🇵🇭","Puerto Princesa"],["伊洛伊洛","ILO","🇵🇭","Iloilo"],["巴科洛德","BCD","🇵🇭","Bacolod"],["達沃","DVO","🇵🇭","Davao"],["薄荷島","TAG","🇵🇭","Bohol"],["杜馬蓋地","DGT","🇵🇭","Dumaguete"],["卡加延德奧羅","CGY","🇵🇭","Cagayan de Oro"],["桑托斯將軍城","GES","🇵🇭","General Santos"],["三寶顏","ZAM","🇵🇭","Zamboanga"],
+ ["孟買","BOM","🇮🇳","Mumbai"],["班加羅爾","BLR","🇮🇳","Bengaluru"],["清奈","MAA","🇮🇳","Chennai"],["海得拉巴","HYD","🇮🇳","Hyderabad"],["加爾各答","CCU","🇮🇳","Kolkata"],["果阿","GOI","🇮🇳","Goa"],["齋浦爾","JAI","🇮🇳","Jaipur"],["瓦拉納西","VNS","🇮🇳","Varanasi"],["科欽","COK","🇮🇳","Kochi"],["特里凡得琅","TRV","🇮🇳","Thiruvananthapuram"],["艾哈邁達巴德","AMD","🇮🇳","Ahmedabad"],["浦那","PNQ","🇮🇳","Pune"],["勒克瑙","LKO","🇮🇳","Lucknow"],["古瓦哈提","GAU","🇮🇳","Guwahati"],["博帕爾","BHO","🇮🇳","Bhopal"],["印多爾","IDR","🇮🇳","Indore"],["那格浦爾","NAG","🇮🇳","Nagpur"],["巴特那","PAT","🇮🇳","Patna"],["布巴內什瓦爾","BBI","🇮🇳","Bhubaneswar"],["阿姆利則","ATQ","🇮🇳","Amritsar"],["斯利那加","SXR","🇮🇳","Srinagar"],["列城","IXL","🇮🇳","Leh"],["巴格多格拉","IXB","🇮🇳","Bagdogra"],["維沙卡帕特南","VTZ","🇮🇳","Visakhapatnam"],["哥印拜陀","CJB","🇮🇳","Coimbatore"],["馬杜賴","IXM","🇮🇳","Madurai"],["蒂魯吉拉帕利","TRZ","🇮🇳","Tiruchirappalli"],["芒格洛爾","IXE","🇮🇳","Mangaluru"],["蘇拉特","STV","🇮🇳","Surat"],["瓦多達拉","BDQ","🇮🇳","Vadodara"],["烏代浦","UDR","🇮🇳","Udaipur"],["焦特布爾","JDH","🇮🇳","Jodhpur"],["賴布爾","RPR","🇮🇳","Raipur"],["蘭契","IXR","🇮🇳","Ranchi"],["德拉敦","DED","🇮🇳","Dehradun"],["昌迪加爾","IXC","🇮🇳","Chandigarh"],["賈姆","IXJ","🇮🇳","Jammu"],["布萊爾港","IXZ","🇮🇳","Port Blair"],
+ ["仰光","RGN","🇲🇲","Yangon"],["曼德勒","MDL","🇲🇲","Mandalay"],["內比都","NYT","🇲🇲","Naypyidaw"],
+ ["達卡","DAC","🇧🇩","Dhaka"],["吉大港","CGP","🇧🇩","Chattogram"],["可倫坡","CMB","🇱🇰","Colombo"],["伊斯蘭馬巴德","ISB","🇵🇰","Islamabad"],["喀拉蚩","KHI","🇵🇰","Karachi"],["拉合爾","LHE","🇵🇰","Lahore"],["帕羅","PBH","🇧🇹","Paro"],["馬列","MLE","🇲🇻","Male"],["喀布爾","KBL","🇦🇫","Kabul"],
+ ["伊斯坦堡","IST","🇹🇷","Istanbul"],["安卡拉","ESB","🇹🇷","Ankara"],["安塔利亞","AYT","🇹🇷","Antalya"],["伊茲密爾","ADB","🇹🇷","Izmir"],["杜哈","DOH","🇶🇦","Doha"],["阿布達比","AUH","🇦🇪","Abu Dhabi"],["沙迦","SHJ","🇦🇪","Sharjah"],["利雅德","RUH","🇸🇦","Riyadh"],["吉達","JED","🇸🇦","Jeddah"],["達曼","DMM","🇸🇦","Dammam"],["麥地那","MED","🇸🇦","Medina"],["特拉維夫","TLV","🇮🇱","Tel Aviv"],["安曼","AMM","🇯🇴","Amman"],["貝魯特","BEY","🇱🇧","Beirut"],["科威特市","KWI","🇰🇼","Kuwait City"],["馬斯喀特","MCT","🇴🇲","Muscat"],["巴林","BAH","🇧🇭","Bahrain"],["德黑蘭","IKA","🇮🇷","Tehran"],["巴格達","BGW","🇮🇶","Baghdad"],["埃爾比勒","EBL","🇮🇶","Erbil"],["大馬士革","DAM","🇸🇾","Damascus"],["尼科西亞","LCA","🇨🇾","Larnaca"],["拉納卡","LCA","🇨🇾","Larnaca"],["第比利斯","TBS","🇬🇪","Tbilisi"],["葉里溫","EVN","🇦🇲","Yerevan"],["巴庫","GYD","🇦🇿","Baku"],["阿拉木圖","ALA","🇰🇿","Almaty"],["阿斯塔納","NQZ","🇰🇿","Astana"],["塔什干","TAS","🇺🇿","Tashkent"],["撒馬爾罕","SKD","🇺🇿","Samarkand"],["比什凱克","FRU","🇰🇬","Bishkek"],["杜尚別","DYU","🇹🇯","Dushanbe"],["阿什哈巴德","ASB","🇹🇲","Ashgabat"],
+ ["莫斯科","SVO","🇷🇺","Moscow"],["聖彼得堡","LED","🇷🇺","St Petersburg"],["新西伯利亞","OVB","🇷🇺","Novosibirsk"],["葉卡捷琳堡","SVX","🇷🇺","Yekaterinburg"],["喀山","KZN","🇷🇺","Kazan"],["索契","AER","🇷🇺","Sochi"],["海參崴","VVO","🇷🇺","Vladivostok"],["伯力","KHV","🇷🇺","Khabarovsk"],["伊爾庫茨克","IKT","🇷🇺","Irkutsk"],["克拉斯諾亞爾斯克","KJA","🇷🇺","Krasnoyarsk"],["烏法","UFA","🇷🇺","Ufa"],["薩馬拉","KUF","🇷🇺","Samara"],["車里雅賓斯克","CEK","🇷🇺","Chelyabinsk"],["下諾夫哥羅德","GOJ","🇷🇺","Nizhny Novgorod"],["加里寧格勒","KGD","🇷🇺","Kaliningrad"],["摩爾曼斯克","MMK","🇷🇺","Murmansk"],["雅庫茨克","YKS","🇷🇺","Yakutsk"],["彼得羅巴甫洛夫斯克","PKC","🇷🇺","Petropavlovsk"],
+ ["基輔","KBP","🇺🇦","Kyiv"],["明斯克","MSQ","🇧🇾","Minsk"],["華沙","WAW","🇵🇱","Warsaw"],["克拉科夫","KRK","🇵🇱","Krakow"],["格但斯克","GDN","🇵🇱","Gdansk"],["布拉格","PRG","🇨🇿","Prague"],["維也納","VIE","🇦🇹","Vienna"],["布達佩斯","BUD","🇭🇺","Budapest"],["布拉提斯拉瓦","BTS","🇸🇰","Bratislava"],["盧布爾雅那","LJU","🇸🇮","Ljubljana"],["薩格勒布","ZAG","🇭🇷","Zagreb"],["杜布羅夫尼克","DBV","🇭🇷","Dubrovnik"],["斯普利特","SPU","🇭🇷","Split"],["貝爾格勒","BEG","🇷🇸","Belgrade"],["薩拉熱窩","SJJ","🇧🇦","Sarajevo"],["波德戈里察","TGD","🇲🇪","Podgorica"],["斯科普里","SKP","🇲🇰","Skopje"],["地拉那","TIA","🇦🇱","Tirana"],["索菲亞","SOF","🇧🇬","Sofia"],["布加勒斯特","OTP","🇷🇴","Bucharest"],["基希涅夫","RMO","🇲🇩","Chisinau"],["塔林","TLL","🇪🇪","Tallinn"],["里加","RIX","🇱🇻","Riga"],["維爾紐斯","VNO","🇱🇹","Vilnius"],
+ ["蘇黎世","ZRH","🇨🇭","Zurich"],["日內瓦","GVA","🇨🇭","Geneva"],["巴塞爾","BSL","🇨🇭","Basel"],["阿姆斯特丹","AMS","🇳🇱","Amsterdam"],["鹿特丹","RTM","🇳🇱","Rotterdam"],["布魯塞爾","BRU","🇧🇪","Brussels"],["盧森堡","LUX","🇱🇺","Luxembourg"],["都柏林","DUB","🇮🇪","Dublin"],["哥本哈根","CPH","🇩🇰","Copenhagen"],["奧斯陸","OSL","🇳🇴","Oslo"],["卑爾根","BGO","🇳🇴","Bergen"],["斯德哥爾摩","ARN","🇸🇪","Stockholm"],["哥德堡","GOT","🇸🇪","Gothenburg"],["雷克雅維克","KEF","🇮🇸","Reykjavik"],
+ ["柏林","BER","🇩🇪","Berlin"],["慕尼黑","MUC","🇩🇪","Munich"],["漢堡","HAM","🇩🇪","Hamburg"],["杜塞道夫","DUS","🇩🇪","Dusseldorf"],["科隆","CGN","🇩🇪","Cologne"],["斯圖加特","STR","🇩🇪","Stuttgart"],["漢諾威","HAJ","🇩🇪","Hanover"],["紐倫堡","NUE","🇩🇪","Nuremberg"],["萊比錫","LEJ","🇩🇪","Leipzig"],["德勒斯登","DRS","🇩🇪","Dresden"],["不來梅","BRE","🇩🇪","Bremen"],["多特蒙德","DTM","🇩🇪","Dortmund"],["明斯特","FMO","🇩🇪","Munster"],
+ ["尼斯","NCE","🇫🇷","Nice"],["里昂","LYS","🇫🇷","Lyon"],["馬賽","MRS","🇫🇷","Marseille"],["土魯斯","TLS","🇫🇷","Toulouse"],["波爾多","BOD","🇫🇷","Bordeaux"],["南特","NTE","🇫🇷","Nantes"],["史特拉斯堡","SXB","🇫🇷","Strasbourg"],["蒙彼利埃","MPL","🇫🇷","Montpellier"],["里爾","LIL","🇫🇷","Lille"],["阿雅克肖","AJA","🇫🇷","Ajaccio"],["巴斯蒂亞","BIA","🇫🇷","Bastia"],
+ ["米蘭","MXP","🇮🇹","Milan"],["威尼斯","VCE","🇮🇹","Venice"],["那不勒斯","NAP","🇮🇹","Naples"],["波隆那","BLQ","🇮🇹","Bologna"],["佛羅倫斯","FLR","🇮🇹","Florence"],["比薩","PSA","🇮🇹","Pisa"],["都靈","TRN","🇮🇹","Turin"],["熱那亞","GOA","🇮🇹","Genoa"],["巴勒莫","PMO","🇮🇹","Palermo"],["卡塔尼亞","CTA","🇮🇹","Catania"],["卡利亞里","CAG","🇮🇹","Cagliari"],["奧爾比亞","OLB","🇮🇹","Olbia"],["維羅納","VRN","🇮🇹","Verona"],["巴里","BRI","🇮🇹","Bari"],
+ ["瓦倫西亞","VLC","🇪🇸","Valencia"],["塞維亞","SVQ","🇪🇸","Seville"],["畢爾包","BIO","🇪🇸","Bilbao"],["馬拉加","AGP","🇪🇸","Malaga"],["阿利坎特","ALC","🇪🇸","Alicante"],["帕爾馬","PMI","🇪🇸","Palma"],["伊維薩","IBZ","🇪🇸","Ibiza"],["特內里費","TFS","🇪🇸","Tenerife"],["拉斯帕爾馬斯","LPA","🇪🇸","Las Palmas"],["聖地牙哥","SCQ","🇪🇸","Santiago de Compostela"],["格拉納達","GRX","🇪🇸","Granada"],["波爾圖","OPO","🇵🇹","Porto"],["法魯","FAO","🇵🇹","Faro"],["豐沙爾","FNC","🇵🇹","Funchal"],
+ ["塞薩洛尼基","SKG","🇬🇷","Thessaloniki"],["克里特島","HER","🇬🇷","Crete"],["羅德島","RHO","🇬🇷","Rhodes"],["科孚島","CFU","🇬🇷","Corfu"],["米科諾斯","JMK","🇬🇷","Mykonos"],["扎金索斯","ZTH","🇬🇷","Zakynthos"],["科斯島","KGS","🇬🇷","Kos"],["馬爾他","MLA","🇲🇹","Malta"],["瓦萊塔","MLA","🇲🇹","Malta"],
+ ["愛丁堡","EDI","🇬🇧","Edinburgh"],["曼徹斯特","MAN","🇬🇧","Manchester"],["伯明罕","BHX","🇬🇧","Birmingham"],["格拉斯哥","GLA","🇬🇧","Glasgow"],["布里斯托","BRS","🇬🇧","Bristol"],["利物浦","LPL","🇬🇧","Liverpool"],["紐卡斯爾","NCL","🇬🇧","Newcastle"],["貝爾法斯特","BFS","🇬🇧","Belfast"],["卡地夫","CWL","🇬🇧","Cardiff"],["倫敦蓋特威克","LGW","🇬🇧","London Gatwick"],["倫敦斯坦斯特德","STN","🇬🇧","London Stansted"],["倫敦盧頓","LTN","🇬🇧","London Luton"],
+ ["卡薩布蘭卡","CMN","🇲🇦","Casablanca"],["馬拉喀什","RAK","🇲🇦","Marrakech"],["阿加迪爾","AGA","🇲🇦","Agadir"],["拉巴特","RBA","🇲🇦","Rabat"],["丹吉爾","TNG","🇲🇦","Tangier"],["非斯","FEZ","🇲🇦","Fes"],["突尼斯市","TUN","🇹🇳","Tunis"],["阿爾及爾","ALG","🇩🇿","Algiers"],["的黎波里","TIP","🇱🇾","Tripoli"],["喀土穆","KRT","🇸🇩","Khartoum"],["亞的斯亞貝巴","ADD","🇪🇹","Addis Ababa"],["奈洛比","NBO","🇰🇪","Nairobi"],["蒙巴薩","MBA","🇰🇪","Mombasa"],["三蘭港","DAR","🇹🇿","Dar es Salaam"],["吉力馬札羅","JRO","🇹🇿","Kilimanjaro"],["尚吉巴","ZNZ","🇹🇿","Zanzibar"],["恩特貝","EBB","🇺🇬","Entebbe"],["基加利","KGL","🇷🇼","Kigali"],["約翰尼斯堡","JNB","🇿🇦","Johannesburg"],["開普敦","CPT","🇿🇦","Cape Town"],["德班","DUR","🇿🇦","Durban"],["溫荷克","WDH","🇳🇦","Windhoek"],["哈博羅內","GBE","🇧🇼","Gaborone"],["盧薩卡","LUN","🇿🇲","Lusaka"],["哈拉雷","HRE","🇿🇼","Harare"],["馬普托","MPM","🇲🇿","Maputo"],["塔那那利佛","TNR","🇲🇬","Antananarivo"],["模里西斯","MRU","🇲🇺","Mauritius"],["塞席爾","SEZ","🇸🇨","Seychelles"],["拉各斯","LOS","🇳🇬","Lagos"],["阿布賈","ABV","🇳🇬","Abuja"],["阿克拉","ACC","🇬🇭","Accra"],["阿必尚","ABJ","🇨🇮","Abidjan"],["達卡爾","DSS","🇸🇳","Dakar"],["巴馬科","BKO","🇲🇱","Bamako"],["瓦加杜古","OUA","🇧🇫","Ouagadougou"],["尼阿美","NIM","🇳🇪","Niamey"],["恩賈梅納","NDJ","🇹🇩","NDjamena"],["杜阿拉","DLA","🇨🇲","Douala"],["雅溫德","NSI","🇨🇲","Yaounde"],["利伯維爾","LBV","🇬🇦","Libreville"],["布拉柴維爾","BZV","🇨🇬","Brazzaville"],["金夏沙","FIH","🇨🇩","Kinshasa"],["羅安達","LAD","🇦🇴","Luanda"],
+ ["檀香山","HNL","🇺🇸","Honolulu"],["夏威夷","HNL","🇺🇸","Honolulu"],["茂宜島","OGG","🇺🇸","Maui"],["大島","KOA","🇺🇸","Kona"],["可愛島","LIH","🇺🇸","Kauai"],["安克拉治","ANC","🇺🇸","Anchorage"],["費爾班克斯","FAI","🇺🇸","Fairbanks"],["西雅圖","SEA","🇺🇸","Seattle"],["波特蘭","PDX","🇺🇸","Portland"],["聖荷西","SJC","🇺🇸","San Jose"],["聖地牙哥市","SAN","🇺🇸","San Diego"],["鳳凰城","PHX","🇺🇸","Phoenix"],["拉斯維加斯","LAS","🇺🇸","Las Vegas"],["鹽湖城","SLC","🇺🇸","Salt Lake City"],["丹佛","DEN","🇺🇸","Denver"],["達拉斯","DFW","🇺🇸","Dallas"],["休士頓","IAH","🇺🇸","Houston"],["奧斯汀","AUS","🇺🇸","Austin"],["聖安東尼奧","SAT","🇺🇸","San Antonio"],["明尼阿波利斯","MSP","🇺🇸","Minneapolis"],["底特律","DTW","🇺🇸","Detroit"],["亞特蘭大","ATL","🇺🇸","Atlanta"],["夏洛特","CLT","🇺🇸","Charlotte"],["納什維爾","BNA","🇺🇸","Nashville"],["紐奧良","MSY","🇺🇸","New Orleans"],["奧蘭多","MCO","🇺🇸","Orlando"],["邁阿密","MIA","🇺🇸","Miami"],["坦帕","TPA","🇺🇸","Tampa"],["羅德岱堡","FLL","🇺🇸","Fort Lauderdale"],["華盛頓","IAD","🇺🇸","Washington"],["波士頓","BOS","🇺🇸","Boston"],["費城","PHL","🇺🇸","Philadelphia"],["匹茲堡","PIT","🇺🇸","Pittsburgh"],["克里夫蘭","CLE","🇺🇸","Cleveland"],["辛辛那提","CVG","🇺🇸","Cincinnati"],["哥倫布","CMH","🇺🇸","Columbus"],["印第安納波利斯","IND","🇺🇸","Indianapolis"],["密爾瓦基","MKE","🇺🇸","Milwaukee"],["聖路易","STL","🇺🇸","St Louis"],["堪薩斯城","MCI","🇺🇸","Kansas City"],["孟菲斯","MEM","🇺🇸","Memphis"],["巴爾的摩","BWI","🇺🇸","Baltimore"],["羅利","RDU","🇺🇸","Raleigh"],["里奇蒙","RIC","🇺🇸","Richmond"],["傑克森維爾","JAX","🇺🇸","Jacksonville"],["薩凡納","SAV","🇺🇸","Savannah"],["查爾斯頓","CHS","🇺🇸","Charleston"],["伯明罕市","BHM","🇺🇸","Birmingham"],["小石城","LIT","🇺🇸","Little Rock"],["奧克拉荷馬城","OKC","🇺🇸","Oklahoma City"],["塔爾薩","TUL","🇺🇸","Tulsa"],["阿布奎基","ABQ","🇺🇸","Albuquerque"],["土桑","TUS","🇺🇸","Tucson"],["艾爾帕索","ELP","🇺🇸","El Paso"],["沙加緬度","SMF","🇺🇸","Sacramento"],["弗雷斯諾","FAT","🇺🇸","Fresno"],["棕櫚泉","PSP","🇺🇸","Palm Springs"],["聖塔芭芭拉","SBA","🇺🇸","Santa Barbara"],["蒙特利","MRY","🇺🇸","Monterey"],["雷諾","RNO","🇺🇸","Reno"],["波夕","BOI","🇺🇸","Boise"],["斯波坎","GEG","🇺🇸","Spokane"],["尤金","EUG","🇺🇸","Eugene"],["比靈斯","BIL","🇺🇸","Billings"],["米蘇拉","MSO","🇺🇸","Missoula"],["傑克森","JAC","🇺🇸","Jackson"],["蘇瀑","FSD","🇺🇸","Sioux Falls"],["法哥","FAR","🇺🇸","Fargo"],["奧馬哈","OMA","🇺🇸","Omaha"],["狄蒙","DSM","🇺🇸","Des Moines"],["威奇托","ICT","🇺🇸","Wichita"],["大急流城","GRR","🇺🇸","Grand Rapids"],["麥迪遜","MSN","🇺🇸","Madison"],["羅徹斯特","ROC","🇺🇸","Rochester"],["水牛城","BUF","🇺🇸","Buffalo"],["雪城","SYR","🇺🇸","Syracuse"],["奧爾巴尼","ALB","🇺🇸","Albany"],["普羅維登斯","PVD","🇺🇸","Providence"],["哈特福","BDL","🇺🇸","Hartford"],["波特蘭市","PWM","🇺🇸","Portland Maine"],["伯靈頓","BTV","🇺🇸","Burlington"],["曼徹斯特市","MHT","🇺🇸","Manchester NH"],["諾福克","ORF","🇺🇸","Norfolk"],["格林斯伯勒","GSO","🇺🇸","Greensboro"],["格林維爾","GSP","🇺🇸","Greenville"],["哥倫比亞市","CAE","🇺🇸","Columbia"],["諾克斯維爾","TYS","🇺🇸","Knoxville"],["路易維爾","SDF","🇺🇸","Louisville"],["列克星敦","LEX","🇺🇸","Lexington"],["代頓","DAY","🇺🇸","Dayton"],["托萊多","TOL","🇺🇸","Toledo"],["阿克倫","CAK","🇺🇸","Akron"],["南本德","SBN","🇺🇸","South Bend"],["大瀑布城","GTF","🇺🇸","Great Falls"],["海倫娜","HLN","🇺🇸","Helena"],["博茲曼","BZN","🇺🇸","Bozeman"],["卡利斯佩爾","FCA","🇺🇸","Kalispell"],["夏延","CYS","🇺🇸","Cheyenne"],["拉皮德城","RAP","🇺🇸","Rapid City"],["俾斯麥","BIS","🇺🇸","Bismarck"],["大福克斯","GFK","🇺🇸","Grand Forks"],["林肯市","LNK","🇺🇸","Lincoln"],["斯普林菲爾德","SGF","🇺🇸","Springfield"],["小岩城","LIT","🇺🇸","Little Rock"],["傑克遜市","JAN","🇺🇸","Jackson MS"],["什里夫波特","SHV","🇺🇸","Shreveport"],["巴吞魯日","BTR","🇺🇸","Baton Rouge"],["莫比爾","MOB","🇺🇸","Mobile"],["亨茨維爾","HSV","🇺🇸","Huntsville"],["蒙哥馬利","MGM","🇺🇸","Montgomery"],["彭薩科拉","PNS","🇺🇸","Pensacola"],["塔拉哈西","TLH","🇺🇸","Tallahassee"],["蓋恩斯維爾","GNV","🇺🇸","Gainesville"],["代托納","DAB","🇺🇸","Daytona Beach"],["墨爾本市","MLB","🇺🇸","Melbourne FL"],["西棕櫚灘","PBI","🇺🇸","West Palm Beach"],["那不勒斯市","APF","🇺🇸","Naples FL"],["基韋斯特","EYW","🇺🇸","Key West"],["聖胡安","SJU","🇵🇷","San Juan"],["塞班","SPN","🇲🇵","Saipan"],
+ ["蒙特婁","YUL","🇨🇦","Montreal"],["卡加利","YYC","🇨🇦","Calgary"],["艾德蒙頓","YEG","🇨🇦","Edmonton"],["溫尼伯","YWG","🇨🇦","Winnipeg"],["渥太華","YOW","🇨🇦","Ottawa"],["魁北克市","YQB","🇨🇦","Quebec City"],["哈利法克斯","YHZ","🇨🇦","Halifax"],["維多利亞","YYJ","🇨🇦","Victoria"],["基隆拿","YLW","🇨🇦","Kelowna"],["里賈納","YQR","🇨🇦","Regina"],["薩斯卡通","YXE","🇨🇦","Saskatoon"],["白馬市","YXY","🇨🇦","Whitehorse"],["黃刀鎮","YZF","🇨🇦","Yellowknife"],["伊魁特","YFB","🇨🇦","Iqaluit"],
+ ["墨西哥城","MEX","🇲🇽","Mexico City"],["坎昆","CUN","🇲🇽","Cancun"],["瓜達拉哈拉","GDL","🇲🇽","Guadalajara"],["蒙特雷","MTY","🇲🇽","Monterrey"],["蒂華納","TIJ","🇲🇽","Tijuana"],["洛斯卡沃斯","SJD","🇲🇽","Los Cabos"],["巴亞爾塔港","PVR","🇲🇽","Puerto Vallarta"],["梅里達","MID","🇲🇽","Merida"],["瓦哈卡","OAX","🇲🇽","Oaxaca"],["圖盧姆","TQO","🇲🇽","Tulum"],["瓜地馬拉市","GUA","🇬🇹","Guatemala City"],["貝里斯市","BZE","🇧🇿","Belize City"],["聖薩爾瓦多","SAL","🇸🇻","San Salvador"],["德古西加巴","TGU","🇭🇳","Tegucigalpa"],["馬拿瓜","MGA","🇳🇮","Managua"],["聖荷西市","SJO","🇨🇷","San Jose CR"],["巴拿馬市","PTY","🇵🇦","Panama City"],["哈瓦那","HAV","🇨🇺","Havana"],["聖多明哥","SDQ","🇩🇴","Santo Domingo"],["蓬塔卡納","PUJ","🇩🇴","Punta Cana"],["金斯敦","KIN","🇯🇲","Kingston"],["蒙特哥貝","MBJ","🇯🇲","Montego Bay"],["拿索","NAS","🇧🇸","Nassau"],["太子港","PAP","🇭🇹","Port-au-Prince"],["西班牙港","POS","🇹🇹","Port of Spain"],["布里奇敦","BGI","🇧🇧","Bridgetown"],["阿魯巴","AUA","🇦🇼","Aruba"],["庫拉索","CUR","🇨🇼","Curacao"],["聖馬丁","SXM","🇸🇽","St Maarten"],
+ ["波哥大","BOG","🇨🇴","Bogota"],["麥德林","MDE","🇨🇴","Medellin"],["卡塔赫納","CTG","🇨🇴","Cartagena"],["卡利","CLO","🇨🇴","Cali"],["基多","UIO","🇪🇨","Quito"],["瓜亞基爾","GYE","🇪🇨","Guayaquil"],["加拉巴哥","GPS","🇪🇨","Galapagos"],["利馬","LIM","🇵🇪","Lima"],["庫斯科","CUZ","🇵🇪","Cusco"],["阿雷基帕","AQP","🇵🇪","Arequipa"],["拉巴斯","LPB","🇧🇴","La Paz"],["聖克魯斯","VVI","🇧🇴","Santa Cruz"],["聖地牙哥","SCL","🇨🇱","Santiago"],["復活節島","IPC","🇨🇱","Easter Island"],["布宜諾斯艾利斯","EZE","🇦🇷","Buenos Aires"],["科爾多瓦","COR","🇦🇷","Cordoba"],["門多薩","MDZ","🇦🇷","Mendoza"],["巴里洛切","BRC","🇦🇷","Bariloche"],["烏斯懷亞","USH","🇦🇷","Ushuaia"],["伊瓜蘇","IGR","🇦🇷","Iguazu"],["蒙得維的亞","MVD","🇺🇾","Montevideo"],["亞松森","ASU","🇵🇾","Asuncion"],["聖保羅","GRU","🇧🇷","Sao Paulo"],["里約熱內盧","GIG","🇧🇷","Rio de Janeiro"],["巴西利亞","BSB","🇧🇷","Brasilia"],["薩爾瓦多","SSA","🇧🇷","Salvador"],["福塔萊薩","FOR","🇧🇷","Fortaleza"],["累西腓","REC","🇧🇷","Recife"],["瑪瑙斯","MAO","🇧🇷","Manaus"],["貝倫","BEL","🇧🇷","Belem"],["阿雷格里港","POA","🇧🇷","Porto Alegre"],["庫里奇巴","CWB","🇧🇷","Curitiba"],["貝洛奧里藏特","CNF","🇧🇷","Belo Horizonte"],["戈亞尼亞","GYN","🇧🇷","Goiania"],["維多利亞市","VIX","🇧🇷","Vitoria"],["弗洛里亞諾波利斯","FLN","🇧🇷","Florianopolis"],["納塔爾","NAT","🇧🇷","Natal"],["若昂佩索阿","JPA","🇧🇷","Joao Pessoa"],["馬塞約","MCZ","🇧🇷","Maceio"],["阿拉卡茹","AJU","🇧🇷","Aracaju"],["特雷西納","THE","🇧🇷","Teresina"],["聖路易斯","SLZ","🇧🇷","Sao Luis"],["大坎普","CGR","🇧🇷","Campo Grande"],["庫亞巴","CGB","🇧🇷","Cuiaba"],["戈亞斯","GYN","🇧🇷","Goiania"],["帕拉馬里博","PBM","🇸🇷","Paramaribo"],["喬治敦","GEO","🇬🇾","Georgetown"],["卡宴","CAY","🇬🇫","Cayenne"],["福克蘭","MPN","🇫🇰","Falkland"],
+ ["布里斯本","BNE","🇦🇺","Brisbane"],["凱恩斯","CNS","🇦🇺","Cairns"],["黃金海岸","OOL","🇦🇺","Gold Coast"],["阿德萊德","ADL","🇦🇺","Adelaide"],["坎培拉","CBR","🇦🇺","Canberra"],["達爾文","DRW","🇦🇺","Darwin"],["荷巴特","HBA","🇦🇺","Hobart"],["愛麗絲泉","ASP","🇦🇺","Alice Springs"],["烏魯魯","AYQ","🇦🇺","Uluru"],["湯斯維爾","TSV","🇦🇺","Townsville"],["陽光海岸","MCY","🇦🇺","Sunshine Coast"],["紐卡索","NTL","🇦🇺","Newcastle AU"],["臥龍崗","WOL","🇦🇺","Wollongong"],["吉朗","GEL","🇦🇺","Geelong"],["巴拉瑞特","BQL","🇦🇺","Ballarat"],["本迪戈","BXG","🇦🇺","Bendigo"],["朗塞斯頓","LST","🇦🇺","Launceston"],["德文港","DPO","🇦🇺","Devonport"],["伯尼","BWT","🇦🇺","Burnie"],["奧爾巴尼市","ALH","🇦🇺","Albany AU"],["布魯姆","BME","🇦🇺","Broome"],["庫努納拉","KNX","🇦🇺","Kununurra"],["埃克斯茅斯","LEA","🇦🇺","Exmouth"],["卡拉薩","KTA","🇦🇺","Karratha"],["黑德蘭港","PHE","🇦🇺","Port Hedland"],["紐曼","ZNE","🇦🇺","Newman"],["卡爾古利","KGI","🇦🇺","Kalgoorlie"],["埃斯佩蘭斯","EPR","🇦🇺","Esperance"],["傑拉爾頓","GET","🇦🇺","Geraldton"],["卡納文","CVQ","🇦🇺","Carnarvon"],["蒙奇梅亞","MMY","🇦🇺","Monkey Mia"],
+ ["奧克蘭","AKL","🇳🇿","Auckland"],["威靈頓","WLG","🇳🇿","Wellington"],["基督城","CHC","🇳🇿","Christchurch"],["皇后鎮","ZQN","🇳🇿","Queenstown"],["但尼丁","DUD","🇳🇿","Dunedin"],["漢彌爾頓","HLZ","🇳🇿","Hamilton"],["陶朗加","TRG","🇳🇿","Tauranga"],["羅托魯阿","ROT","🇳🇿","Rotorua"],["內皮爾","NPE","🇳🇿","Napier"],["新普利茅斯","NPL","🇳🇿","New Plymouth"],["北帕默斯頓","PMR","🇳🇿","Palmerston North"],["尼爾森","NSN","🇳🇿","Nelson"],["因弗卡吉爾","IVC","🇳🇿","Invercargill"],
+ ["楠迪","NAN","🇫🇯","Nadi"],["蘇瓦","SUV","🇫🇯","Suva"],["莫爾茲比港","POM","🇵🇬","Port Moresby"],["荷尼阿拉","HIR","🇸🇧","Honiara"],["維拉港","VLI","🇻🇺","Port Vila"],["努美阿","NOU","🇳🇨","Noumea"],["帕皮提","PPT","🇵🇫","Papeete"],["大溪地","PPT","🇵🇫","Tahiti"],["阿皮亞","APW","🇼🇸","Apia"],["努庫阿洛法","TBU","🇹🇴","Nuku'alofa"],["拉羅湯加","RAR","🇨🇰","Rarotonga"],["塔拉瓦","TRW","🇰🇮","Tarawa"],["馬久羅","MAJ","🇲🇭","Majuro"],["波納佩","PNI","🇫🇲","Pohnpei"],["楚克","TKK","🇫🇲","Chuuk"],["科斯雷","KSA","🇫🇲","Kosrae"],["雅浦","YAP","🇫🇲","Yap"],["諾魯","INU","🇳🇷","Nauru"],["富納富提","FUN","🇹🇻","Funafuti"]
+];
+/* 國家名 → 主要機場（打國家名自動帶國旗＋英文＋城市）：[中文, 英文, 國旗, 機場代碼, 城市中文] */
+var COUNTRY_POINT = [
+ ["台灣","Taiwan","","TPE","台北"],["臺灣","Taiwan","","TPE","台北"],["日本","Japan","🇯🇵","NRT","東京"],["韓國","South Korea","🇰🇷","ICN","首爾"],["南韓","South Korea","🇰🇷","ICN","首爾"],["北韓","North Korea","🇰🇵","FNJ","平壤"],["中國","China","🇨🇳","PEK","北京"],["香港","Hong Kong","🇭🇰","HKG","香港"],["澳門","Macau","🇲🇴","MFM","澳門"],["蒙古","Mongolia","🇲🇳","UBN","烏蘭巴托"],
+ ["泰國","Thailand","🇹🇭","BKK","曼谷"],["越南","Vietnam","🇻🇳","HAN","河內"],["新加坡","Singapore","🇸🇬","SIN","新加坡"],["馬來西亞","Malaysia","🇲🇾","KUL","吉隆坡"],["印尼","Indonesia","🇮🇩","CGK","雅加達"],["印度尼西亞","Indonesia","🇮🇩","CGK","雅加達"],["菲律賓","Philippines","🇵🇭","MNL","馬尼拉"],["柬埔寨","Cambodia","🇰🇭","KTI","金邊"],["寮國","Laos","🇱🇦","VTE","永珍"],["老撾","Laos","🇱🇦","VTE","永珍"],["緬甸","Myanmar","🇲🇲","RGN","仰光"],["汶萊","Brunei","🇧🇳","BWN","汶萊"],
+ ["印度","India","🇮🇳","DEL","德里"],["尼泊爾","Nepal","🇳🇵","KTM","加德滿都"],["孟加拉","Bangladesh","🇧🇩","DAC","達卡"],["斯里蘭卡","Sri Lanka","🇱🇰","CMB","可倫坡"],["巴基斯坦","Pakistan","🇵🇰","ISB","伊斯蘭馬巴德"],["不丹","Bhutan","🇧🇹","PBH","帕羅"],["馬爾地夫","Maldives","🇲🇻","MLE","馬列"],["阿富汗","Afghanistan","🇦🇫","KBL","喀布爾"],
+ ["土耳其","Turkey","🇹🇷","IST","伊斯坦堡"],["卡達","Qatar","🇶🇦","DOH","杜哈"],["卡塔爾","Qatar","🇶🇦","DOH","杜哈"],["阿聯酋","UAE","🇦🇪","DXB","杜拜"],["阿拉伯聯合大公國","UAE","🇦🇪","DXB","杜拜"],["沙烏地阿拉伯","Saudi Arabia","🇸🇦","RUH","利雅德"],["以色列","Israel","🇮🇱","TLV","特拉維夫"],["約旦","Jordan","🇯🇴","AMM","安曼"],["黎巴嫩","Lebanon","🇱🇧","BEY","貝魯特"],["科威特","Kuwait","🇰🇼","KWI","科威特市"],["阿曼","Oman","🇴🇲","MCT","馬斯喀特"],["巴林","Bahrain","🇧🇭","BAH","巴林"],["伊朗","Iran","🇮🇷","IKA","德黑蘭"],["伊拉克","Iraq","🇮🇶","BGW","巴格達"],["敘利亞","Syria","🇸🇾","DAM","大馬士革"],["賽普勒斯","Cyprus","🇨🇾","LCA","拉納卡"],["喬治亞","Georgia","🇬🇪","TBS","第比利斯"],["亞美尼亞","Armenia","🇦🇲","EVN","葉里溫"],["亞塞拜然","Azerbaijan","🇦🇿","GYD","巴庫"],["哈薩克","Kazakhstan","🇰🇿","ALA","阿拉木圖"],["烏茲別克","Uzbekistan","🇺🇿","TAS","塔什干"],["吉爾吉斯","Kyrgyzstan","🇰🇬","FRU","比什凱克"],["塔吉克","Tajikistan","🇹🇯","DYU","杜尚別"],["土庫曼","Turkmenistan","🇹🇲","ASB","阿什哈巴德"],
+ ["俄羅斯","Russia","🇷🇺","SVO","莫斯科"],["烏克蘭","Ukraine","🇺🇦","KBP","基輔"],["白俄羅斯","Belarus","🇧🇾","MSQ","明斯克"],["波蘭","Poland","🇵🇱","WAW","華沙"],["捷克","Czechia","🇨🇿","PRG","布拉格"],["奧地利","Austria","🇦🇹","VIE","維也納"],["匈牙利","Hungary","🇭🇺","BUD","布達佩斯"],["斯洛伐克","Slovakia","🇸🇰","BTS","布拉提斯拉瓦"],["斯洛維尼亞","Slovenia","🇸🇮","LJU","盧布爾雅那"],["克羅埃西亞","Croatia","🇭🇷","ZAG","薩格勒布"],["塞爾維亞","Serbia","🇷🇸","BEG","貝爾格勒"],["波士尼亞","Bosnia and Herzegovina","🇧🇦","SJJ","薩拉熱窩"],["蒙特內哥羅","Montenegro","🇲🇪","TGD","波德戈里察"],["北馬其頓","North Macedonia","🇲🇰","SKP","斯科普里"],["阿爾巴尼亞","Albania","🇦🇱","TIA","地拉那"],["保加利亞","Bulgaria","🇧🇬","SOF","索菲亞"],["羅馬尼亞","Romania","🇷🇴","OTP","布加勒斯特"],["摩爾多瓦","Moldova","🇲🇩","RMO","基希涅夫"],["愛沙尼亞","Estonia","🇪🇪","TLL","塔林"],["拉脫維亞","Latvia","🇱🇻","RIX","里加"],["立陶宛","Lithuania","🇱🇹","VNO","維爾紐斯"],
+ ["瑞士","Switzerland","🇨🇭","ZRH","蘇黎世"],["荷蘭","Netherlands","🇳🇱","AMS","阿姆斯特丹"],["比利時","Belgium","🇧🇪","BRU","布魯塞爾"],["盧森堡","Luxembourg","🇱🇺","LUX","盧森堡"],["愛爾蘭","Ireland","🇮🇪","DUB","都柏林"],["丹麥","Denmark","🇩🇰","CPH","哥本哈根"],["挪威","Norway","🇳🇴","OSL","奧斯陸"],["瑞典","Sweden","🇸🇪","ARN","斯德哥爾摩"],["芬蘭","Finland","🇫🇮","HEL","赫爾辛基"],["冰島","Iceland","🇮🇸","KEF","冰島"],["德國","Germany","🇩🇪","FRA","法蘭克福"],["法國","France","🇫🇷","CDG","巴黎"],["義大利","Italy","🇮🇹","FCO","羅馬"],["西班牙","Spain","🇪🇸","MAD","馬德里"],["葡萄牙","Portugal","🇵🇹","LIS","里斯本"],["希臘","Greece","🇬🇷","ATH","雅典"],["馬爾他","Malta","🇲🇹","MLA","馬爾他"],["英國","United Kingdom","🇬🇧","LHR","倫敦"],
+ ["埃及","Egypt","🇪🇬","CAI","開羅"],["摩洛哥","Morocco","🇲🇦","CMN","卡薩布蘭卡"],["突尼西亞","Tunisia","🇹🇳","TUN","突尼斯市"],["阿爾及利亞","Algeria","🇩🇿","ALG","阿爾及爾"],["利比亞","Libya","🇱🇾","TIP","的黎波里"],["蘇丹","Sudan","🇸🇩","KRT","喀土穆"],["衣索比亞","Ethiopia","🇪🇹","ADD","亞的斯亞貝巴"],["肯亞","Kenya","🇰🇪","NBO","奈洛比"],["坦尚尼亞","Tanzania","🇹🇿","DAR","三蘭港"],["烏干達","Uganda","🇺🇬","EBB","恩特貝"],["盧安達","Rwanda","🇷🇼","KGL","基加利"],["南非","South Africa","🇿🇦","JNB","約翰尼斯堡"],["納米比亞","Namibia","🇳🇦","WDH","溫荷克"],["波札那","Botswana","🇧🇼","GBE","哈博羅內"],["尚比亞","Zambia","🇿🇲","LUN","盧薩卡"],["辛巴威","Zimbabwe","🇿🇼","HRE","哈拉雷"],["莫三比克","Mozambique","🇲🇿","MPM","馬普托"],["馬達加斯加","Madagascar","🇲🇬","TNR","塔那那利佛"],["模里西斯","Mauritius","🇲🇺","MRU","模里西斯"],["塞席爾","Seychelles","🇸🇨","SEZ","塞席爾"],["奈及利亞","Nigeria","🇳🇬","LOS","拉各斯"],["迦納","Ghana","🇬🇭","ACC","阿克拉"],["象牙海岸","Ivory Coast","🇨🇮","ABJ","阿必尚"],["塞內加爾","Senegal","🇸🇳","DSS","達卡爾"],["馬利","Mali","🇲🇱","BKO","巴馬科"],["布吉納法索","Burkina Faso","🇧🇫","OUA","瓦加杜古"],["尼日","Niger","🇳🇪","NIM","尼阿美"],["查德","Chad","🇹🇩","NDJ","恩賈梅納"],["喀麥隆","Cameroon","🇨🇲","DLA","杜阿拉"],["加彭","Gabon","🇬🇦","LBV","利伯維爾"],["剛果","Congo","🇨🇬","BZV","布拉柴維爾"],["剛果民主共和國","DR Congo","🇨🇩","FIH","金夏沙"],["安哥拉","Angola","🇦🇴","LAD","羅安達"],
+ ["美國","United States","🇺🇸","LAX","洛杉磯"],["加拿大","Canada","🇨🇦","YVR","溫哥華"],["墨西哥","Mexico","🇲🇽","MEX","墨西哥城"],["瓜地馬拉","Guatemala","🇬🇹","GUA","瓜地馬拉市"],["貝里斯","Belize","🇧🇿","BZE","貝里斯市"],["薩爾瓦多","El Salvador","🇸🇻","SAL","聖薩爾瓦多"],["宏都拉斯","Honduras","🇭🇳","TGU","德古西加巴"],["尼加拉瓜","Nicaragua","🇳🇮","MGA","馬拿瓜"],["哥斯大黎加","Costa Rica","🇨🇷","SJO","聖荷西市"],["巴拿馬","Panama","🇵🇦","PTY","巴拿馬市"],["古巴","Cuba","🇨🇺","HAV","哈瓦那"],["多明尼加","Dominican Republic","🇩🇴","SDQ","聖多明哥"],["牙買加","Jamaica","🇯🇲","KIN","金斯敦"],["巴哈馬","Bahamas","🇧🇸","NAS","拿索"],["海地","Haiti","🇭🇹","PAP","太子港"],["千里達","Trinidad and Tobago","🇹🇹","POS","西班牙港"],["巴貝多","Barbados","🇧🇧","BGI","布里奇敦"],["波多黎各","Puerto Rico","🇵🇷","SJU","聖胡安"],["關島","Guam","🇬🇺","GUM","關島"],["北馬利安納","Northern Mariana Islands","🇲🇵","SPN","塞班"],
+ ["哥倫比亞","Colombia","🇨🇴","BOG","波哥大"],["厄瓜多","Ecuador","🇪🇨","UIO","基多"],["秘魯","Peru","🇵🇪","LIM","利馬"],["玻利維亞","Bolivia","🇧🇴","LPB","拉巴斯"],["智利","Chile","🇨🇱","SCL","聖地牙哥"],["阿根廷","Argentina","🇦🇷","EZE","布宜諾斯艾利斯"],["烏拉圭","Uruguay","🇺🇾","MVD","蒙得維的亞"],["巴拉圭","Paraguay","🇵🇾","ASU","亞松森"],["巴西","Brazil","🇧🇷","GRU","聖保羅"],["蘇利南","Suriname","🇸🇷","PBM","帕拉馬里博"],["蓋亞那","Guyana","🇬🇾","GEO","喬治敦"],["法屬蓋亞那","French Guiana","🇬🇫","CAY","卡宴"],["福克蘭群島","Falkland Islands","🇫🇰","MPN","福克蘭"],["委內瑞拉","Venezuela","🇻🇪","CCS","卡拉卡斯"],
+ ["澳洲","Australia","🇦🇺","SYD","雪梨"],["澳大利亞","Australia","🇦🇺","SYD","雪梨"],["紐西蘭","New Zealand","🇳🇿","AKL","奧克蘭"],["新西蘭","New Zealand","🇳🇿","AKL","奧克蘭"],["斐濟","Fiji","🇫🇯","NAN","楠迪"],["巴布亞紐幾內亞","Papua New Guinea","🇵🇬","POM","莫爾茲比港"],["索羅門群島","Solomon Islands","🇸🇧","HIR","荷尼阿拉"],["萬那杜","Vanuatu","🇻🇺","VLI","維拉港"],["新喀里多尼亞","New Caledonia","🇳🇨","NOU","努美阿"],["法屬玻里尼西亞","French Polynesia","🇵🇫","PPT","帕皮提"],["薩摩亞","Samoa","🇼🇸","APW","阿皮亞"],["東加","Tonga","🇹🇴","TBU","努庫阿洛法"],["庫克群島","Cook Islands","🇨🇰","RAR","拉羅湯加"],["吉里巴斯","Kiribati","🇰🇮","TRW","塔拉瓦"],["馬紹爾群島","Marshall Islands","🇲🇭","MAJ","馬久羅"],["密克羅尼西亞","Micronesia","🇫🇲","PNI","波納佩"],["諾魯","Nauru","🇳🇷","INU","諾魯"],["吐瓦魯","Tuvalu","🇹🇻","FUN","富納富提"],["帛琉","Palau","🇵🇼","ROR","帛琉"]
+];
+EXTRA_CITY.forEach(function(e){
+  if(!CITY[e[0]]) CITY[e[0]] = {c:e[1], z:e[0], f:e[2]};
+  if(e[3] && !CODE_EN[e[1]]) CODE_EN[e[1]] = e[3];
+  if(e[3] && !CITY[e[3].toLowerCase()]) CITY[e[3].toLowerCase()] = {c:e[1], z:e[0], f:e[2]};
+  if(!CODE_CITY[e[1]]) CODE_CITY[e[1]] = CITY[e[0]];
+});
+COUNTRY_POINT.forEach(function(e){
+  if(e[2] && !FLAG_COUNTRY[e[2]]) FLAG_COUNTRY[e[2]] = {z:e[0], e:e[1]};
+  if(!CITY[e[4]]) CITY[e[4]] = {c:e[3], z:e[4], f:e[2]};
+  if(!CITY[e[0]]) CITY[e[0]] = {c:e[3], z:e[4], f:e[2]};
+  if(!CODE_EN[e[3]]) CODE_EN[e[3]] = e[4];
+  if(!CODE_CITY[e[3]]) CODE_CITY[e[3]] = CITY[e[4]];
+});
+[["萬象","永珍"],["高棉","柬埔寨"],["大馬","馬來西亞"],["雪梨市","雪梨"],["悉尼","雪梨"],["墨爾本市","墨爾本"],["紐約市","紐約"],["洛杉磯市","洛杉磯"],["舊金山市","舊金山"],["東京市","東京"],["首爾市","首爾"],["曼谷市","曼谷"],["胡志明","胡志明市"],["西貢","胡志明市"],["峴港市","峴港"],["河內市","河內"],["吉隆坡市","吉隆坡"],["雅加達市","雅加達"],["馬尼拉市","馬尼拉"],["德里市","德里"],["新德里","德里"],["加德滿都市","加德滿都"],["倫敦市","倫敦"],["巴黎市","巴黎"],["柏林市","柏林"],["羅馬市","羅馬"],["馬德里市","馬德里"],["里斯本市","里斯本"],["雅典市","雅典"],["維也納市","維也納"],["布拉格市","布拉格"],["華沙市","華沙"],["布達佩斯市","布達佩斯"],["阿姆斯特丹市","阿姆斯特丹"],["布魯塞爾市","布魯塞爾"],["蘇黎世市","蘇黎世"],["日內瓦市","日內瓦"],["哥本哈根市","哥本哈根"],["奧斯陸市","奧斯陸"],["斯德哥爾摩市","斯德哥爾摩"],["赫爾辛基市","赫爾辛基"],["都柏林市","都柏林"],["雷克雅維克市","雷克雅維克"],["伊斯坦堡市","伊斯坦堡"],["杜哈市","杜哈"],["杜拜市","杜拜"],["開羅市","開羅"],["約翰尼斯堡市","約翰尼斯堡"],["開普敦市","開普敦"],["奈洛比市","奈洛比"],["墨西哥市","墨西哥城"],["聖保羅市","聖保羅"],["布宜諾斯艾利斯市","布宜諾斯艾利斯"],["聖地牙哥市","聖地牙哥"],["利馬市","利馬"],["波哥大市","波哥大"],["奧克蘭市","奧克蘭"],["威靈頓市","威靈頓"],["基督城市","基督城"],["溫哥華市","溫哥華"],["多倫多市","多倫多"],["蒙特婁市","蒙特婁"],["卡加利市","卡加利"]].forEach(function(e){
+  if(CITY[e[1]] && !CITY[e[0]]) CITY[e[0]] = CITY[e[1]];
+});
+/* 航點輸入解析：國家中文（尼泊爾）、城市中文（加德滿都）、機場代碼（KTM）、英文（Nepal／Kathmandu）都認得，
+   回傳 {code, zh, flag, countryZh, countryEn}；認不得回 null（航線預覽會原樣顯示、提醒檢查） */
+function resolvePoint(raw){
+  var t = String(raw||"").trim().replace(/[\u{1F1E6}-\u{1F1FF}]/gu,"").trim();
+  if(!t) return null;
+  var tries = [t, t.replace(/(國際)?機場$/,""), t.replace(/市$/,""), t.replace(/\s+/g," ")];
+  for(var i=0;i<tries.length;i++){
+    var q = tries[i];
+    var hit = CITY[q] || CITY[q.toLowerCase()];
+    if(!hit && /^[A-Za-z]{3}$/.test(q)) hit = CODE_CITY[q.toUpperCase()];
+    if(hit){
+      var ctry = hit.f ? FLAG_COUNTRY[hit.f] : null;
+      return {code:hit.c, zh:hit.z, flag:hit.f||"", countryZh:ctry?ctry.z:"", countryEn:ctry?ctry.e:""};
+    }
+  }
+  var low = t.toLowerCase();
+  for(var j=0;j<COUNTRY_POINT.length;j++){
+    var e = COUNTRY_POINT[j];
+    if(e[1].toLowerCase()===low || e[0]===t)
+      return {code:e[3], zh:e[4], flag:e[2], countryZh:e[0], countryEn:e[1]};
+  }
+  return null;
+}
+function pointResolvedText(raw){
+  var r = resolvePoint(raw);
+  if(!String(raw||"").trim()) return "";
+  if(!r) return "查不到這個航點";
+  var s = (r.flag ? r.flag+" " : "") + r.code + " " + r.zh;
+  var rawT = String(raw||"").trim();
+  if(r.countryZh && r.countryZh!==r.zh && rawT!==r.countryZh) s += " · " + r.countryZh + (r.countryEn ? " "+r.countryEn : "");
+  else if(r.countryEn && rawT!==r.countryZh) s += " · " + r.countryEn;
+  return s;
+}
+/* 航線字串由航點自動組成：每個航點換成城市中文（尼泊爾→加德滿都、KTM→加德滿都），存檔格式與既有資料一致 */
+function routeStrFromPoints(points){
+  var out = [];
+  var pts = points||[];
+  for(var i=0;i<pts.length;i++){
+    var t = String(pts[i]||"").trim();
+    if(!t) return "";
+    var r = resolvePoint(t);
+    out.push(r ? r.zh : t);
+  }
+  return out.length>=2 ? out.join("-") : "";
+}
+function normalizeFno(v){
+  var t = String(v||"").trim().toUpperCase().replace(/\s+/g,"");
+  var m = t.match(/^([A-Z]{1,3})(\d.*)$/);
+  return m ? m[1]+" "+m[2] : t;
+}
+/* 編輯表單的初始航點／航段：航點來自既有航線，航段航班號來自使用者存過的 segments 或 Flighty 配對；
+   新增筆預設 台北－（目的地）－台北 兩段，填目的地與航班號就好 */
+function editPointsLegs(r){
+  var segs = parseRoute(r.route);
+  var points;
+  if(segs && segs.length>=2) points = segs.map(function(s){ return s.zh || s.code; });
+  else if(segs && segs.length===1) points = [segs[0].zh || segs[0].code, ""];
+  else points = ["台北", "", "台北"];
+  var detailed = [];
+  try{ detailed = flightSegsDetailedFor(r) || []; }catch(e){ detailed = []; }
+  var legs = [];
+  for(var i=0;i<points.length-1;i++){
+    var d = detailed[i] || {};
+    legs.push({
+      fno: d.fno || "",
+      date: d.date || (i===0 ? (r.departure_date||"") : (i===points.length-2 ? (r.return_date||r.departure_date||"") : (r.departure_date||""))),
+      cancelled: !!d.cancelled, label: d.label || ""
+    });
+  }
+  return {points:points, legs:legs};
+}
+var aptListCache = null;
+function aptDatalistHTML(id){
+  if(!aptListCache){
+    var seen = {}, opts = [];
+    COUNTRY_POINT.forEach(function(e){
+      if(seen[e[0]]) return; seen[e[0]] = 1;
+      opts.push('<option value="'+esc(e[0])+'" label="'+esc((e[2]?e[2]+" ":"")+e[1]+" · "+e[3]+" "+e[4])+'"></option>');
+    });
+    Object.keys(CITY).forEach(function(k){
+      if(!/[\u4e00-\u9fff]/.test(k) || seen[k]) return; seen[k] = 1;
+      var v = CITY[k];
+      opts.push('<option value="'+esc(k)+'" label="'+esc(v.c+(v.f?" "+v.f:""))+'"></option>');
+    });
+    Object.keys(CODE_CITY).sort().forEach(function(c){
+      opts.push('<option value="'+esc(c)+'" label="'+esc(CODE_CITY[c].z)+'"></option>');
+    });
+    aptListCache = opts.join("");
+  }
+  return '<datalist id="'+esc(id)+'">'+aptListCache+'</datalist>';
+}
+function segEditorInnerHTML(points, legs, listId){
+  var html = "";
+  for(var i=0;i<points.length;i++){
+    var tag = i===0 ? "出發" : (i===points.length-1 ? "抵達" : "轉機");
+    html += '<div class="seg-point"><span class="seg-point-tag">'+tag+'</span>'
+      + '<input class="fld seg-point-in" type="text" autocomplete="off" list="'+esc(listId)+'" data-seg-point="'+i+'" value="'+esc(points[i]||"")+'" placeholder="'+(i===1?"目的地：國家／城市／代碼，例 尼泊爾":"城市／國家／代碼")+'" aria-label="航點 '+(i+1)+'">'
+      + '<span class="seg-resolved" data-seg-resolved="'+i+'">'+esc(pointResolvedText(points[i]))+'</span>'
+      + '<button type="button" class="seg-del" data-seg-del-point="'+i+'" aria-label="刪除這個航點" title="刪除這個航點">✕</button></div>';
+    if(i<points.length-1){
+      var leg = legs[i] || {fno:"",date:""};
+      var a = resolvePoint(points[i]), b = resolvePoint(points[i+1]);
+      html += '<div class="seg-leg"><span class="seg-leg-tag" data-seg-leg-tag="'+i+'">第'+(i+1)+'段'+((a&&b)?" "+a.code+"→"+b.code:"")+'</span>'
+        + '<input class="fld seg-fno-in" type="text" autocomplete="off" autocapitalize="characters" data-seg-fno="'+i+'" value="'+esc((leg.fno||"").replace(/\s+/g,""))+'" placeholder="航班號，例 BR160" aria-label="第'+(i+1)+'段航班號">'
+        + '<input class="fld seg-date-in" type="text" inputmode="numeric" autocomplete="off" data-seg-date="'+i+'" value="'+esc(leg.date||"")+'" placeholder="日期 YYYY-MM-DD" aria-label="第'+(i+1)+'段日期">'
+        + (leg.cancelled ? '<input type="hidden" data-seg-cancelled="'+i+'" value="'+esc(leg.label||"未候補上")+'">' : "")
+        + '</div>';
+    }
+  }
+  return html;
+}
+function segEditorHTML(r){
+  var pl = editPointsLegs(r);
+  var listId = "apt-" + String(r._id||"x").replace(/[^A-Za-z0-9_-]/g,"");
+  var routeStr = routeStrFromPoints(pl.points);
+  return '<div class="seg-editor" data-seg-editor>'
+    + '<div data-seg-rows>' + segEditorInnerHTML(pl.points, pl.legs, listId) + '</div>'
+    + aptDatalistHTML(listId)
+    + '<button type="button" class="seg-add" data-seg-add="1">＋ 加一段（轉機）</button>'
+    + '<div class="seg-preview" data-seg-preview><div class="route-head">'
+    + (routeStr ? routeHTML(routeStr) : '<div class="route-flags"><span class="route-pending">航線待補：填目的地就會自動組成航線</span></div>')
+    + '</div></div></div>';
+}
+function readSegEditor(card){
+  var pointEls = card.querySelectorAll("[data-seg-point]");
+  var points = [];
+  for(var i=0;i<pointEls.length;i++) points.push(pointEls[i].value);
+  var legs = [];
+  for(var j=0;j<Math.max(0,points.length-1);j++){
+    var f = card.querySelector('[data-seg-fno="'+j+'"]');
+    var d = card.querySelector('[data-seg-date="'+j+'"]');
+    var c = card.querySelector('[data-seg-cancelled="'+j+'"]');
+    legs.push({fno:normalizeFno(f?f.value:""), date:d?String(d.value||"").trim():"", cancelled:!!c, label:c?c.value:""});
+  }
+  return {points:points, legs:legs};
+}
+/* 里程票現金等值自動計算（使用者只填里程＋稅金，按確定自動算，不用手填）：
+   1) 同趟有現金票（同目的地、日期相近）→ 用每人現金價；2) 同航線既有里程票 → 用其每哩等值推估；
+   3) 都沒有 → 用全頁既有里程票的每哩等值中位數估值。等值不低於已付稅金（每人）。 */
+function medianOf(arr){
+  if(!arr.length) return null;
+  var a = arr.slice().sort(function(x,y){ return x-y; });
+  var m = Math.floor(a.length/2);
+  return a.length%2 ? a[m] : (a[m-1]+a[m])/2;
+}
+function routeCodesOf(route){
+  var segs = parseRoute(route);
+  return segs ? segs.map(function(s){ return normAirport(s.code); }) : [];
+}
+function computeCashEq(temp, selfId){
+  var paxN = Math.max(1, (temp.passengers||[]).length);
+  if(!temp.miles || temp.miles<=0) return null;
+  var milesPP = temp.miles / paxN;
+  var taxPP = (temp.amount!=null && temp.currency) ? (toTWD(temp.amount, temp.date, temp.currency)||0)/paxN : 0;
+  var myCodes = routeCodesOf(temp.route);
+  var myKey = myCodes.join("-");
+  var dep = temp.departure_date || temp.date || "";
+  var cashVals = [], sameRouteRates = [], allRates = [];
+  (typeof flights!=="undefined" ? flights : []).forEach(function(o){
+    if(!o || o._id===selfId || o.hidden) return;
+    if(o.type==="里程兌換" && !isRefund(o) && o.cash_equivalent_per_person_twd!=null){
+      var on = Math.max(1,(o.passengers||[]).length);
+      var omp = (o.miles_per_person!=null) ? o.miles_per_person : (o.miles!=null ? o.miles/on : null);
+      if(omp && omp>0){
+        var rate = o.cash_equivalent_per_person_twd / omp;
+        if(rate>=0.2 && rate<=2) allRates.push(rate);
+        if(myKey && routeCodesOf(o.route).join("-")===myKey && rate>=0.2 && rate<=2) sameRouteRates.push(rate);
+      }
+    }
+    if(o.type==="購票" && !isRefund(o) && !o.display_only && o.amount!=null && o.currency && dep){
+      var oCodes = routeCodesOf(o.route);
+      var shareDest = myCodes.some(function(c){ return c!=="TPE" && oCodes.indexOf(c)>=0; });
+      var d0 = dayNumOf(dep), d1 = dayNumOf(o.departure_date || o.date);
+      if(shareDest && d0!=null && d1!=null && Math.abs(d0-d1)<=3){
+        var on2 = Math.max(1,(o.passengers||[]).length);
+        var per = (o.per_person_amount!=null) ? o.per_person_amount : o.amount/on2;
+        var v = Math.round(per * getRate(o.date, o.currency));
+        if(v>0) cashVals.push(v);
+      }
+    }
+  });
+  var value = null, basis = "";
+  if(cashVals.length){
+    value = medianOf(cashVals);
+    basis = "同趟現金票價";
+  } else if(sameRouteRates.length){
+    value = medianOf(sameRouteRates) * milesPP;
+    basis = "同航線里程票等值推估";
+  } else {
+    var r = medianOf(allRates);
+    if(r==null) r = 0.72;
+    r = Math.max(0.4, Math.min(1.2, r));
+    value = r * milesPP;
+    basis = "里程估值（每哩約 NT$"+(Math.round(r*100)/100)+"）";
+  }
+  value = Math.max(Math.round(value/10)*10, Math.ceil(taxPP));
+  var milesTxt = (Math.round(milesPP*10)/10).toLocaleString("zh-Hant");
+  return {
+    perPerson: value,
+    basis: basis,
+    note: milesTxt+"哩/人，現金等值NT$"+value.toLocaleString("zh-Hant")+"/人（自動計算："+basis+"）"
+  };
+}
+function cashEqPreviewHTML(temp, selfId){
+  if(temp.type!=="里程兌換")
+    return '<div class="ce-auto"><span class="ce-auto-sub">現金等值只用在里程兌換：類型選「里程兌換」、填里程與稅金後，這裡會自動算出等值，不用自己填。</span></div>';
+  var ce = computeCashEq(temp, selfId);
+  if(!ce)
+    return '<div class="ce-auto"><span class="ce-auto-sub">里程兌換：填里程數（與稅金）後，現金等值會在這裡自動算出，按確定就存入，不用自己填等值。</span></div>';
+  return '<div class="ce-auto">現金等值 <b>'+fmtNT(ce.perPerson)+'／人</b>（自動計算）'
+    + '<span class="ce-auto-sub">'+esc(ce.basis)+'；開啟「里程票用現金等值計算」時計入總額，關閉時只計稅金。</span></div>';
+}
+
 function cardHTML(r, inGroup, hideBookDate, forceEdit, hideAirline, hidePax){
   var share = shareOf(r);
   var fullTWD = toTWD(r.amount, r.date, r.currency);
@@ -3003,14 +3311,13 @@ function cardHTML(r, inGroup, hideBookDate, forceEdit, hideAirline, hidePax){
     + '<div class="full"><label class="e-lab">'+bookLabel(r)+'日期（YYYY-MM-DD）</label><input class="fld" type="text" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD" data-field="date" value="'+esc(r.date||"")+'"></div>'
     + '<div class="full"><label class="e-lab">出發日期（YYYY-MM-DD，空白＝待補）</label><input class="fld" type="text" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD" data-field="departure_date" value="'+esc(r.departure_date||"")+'"></div>'
     + '<div><label class="e-lab">類型</label><select class="fld" data-field="type">'+typeOpts+'</select></div>'
-    + '<div class="full"><label class="e-lab">航線（用 - 連接城市，例如 台北-東京-台北）</label><input class="fld route-input" type="text" data-field="route" value="'+esc(r.route==="unknown"?"":r.route||"")+'" placeholder="台北-香港-台北"></div>'
+    + '<div class="full"><label class="e-lab">航線與航班號（航點打國家／城市／機場代碼都可以，例 尼泊爾、加德滿都、KTM；航線與國旗英文會自動組成）</label>'+segEditorHTML(r)+'</div>'
     + '<div><label class="e-lab">航空公司</label><input class="fld" type="text" data-field="airline" value="'+esc(r.airline||"")+'"></div>'
     + '<div><label class="e-lab">訂票平台</label><input class="fld" type="text" data-field="platform" value="'+esc(r.platform||"")+'"></div>'
-    + '<div><label class="e-lab">總金額（空白＝待補）</label><input class="fld" type="number" step="any" min="0" inputmode="decimal" data-field="amount" value="'+(r.amount==null?"":r.amount)+'" placeholder="待補"></div>'
+    + '<div><label class="e-lab">總金額（里程票填稅金總額；空白＝待補）</label><input class="fld" type="number" step="any" min="0" inputmode="decimal" data-field="amount" value="'+(r.amount==null?"":r.amount)+'" placeholder="待補"></div>'
     + '<div><label class="e-lab">幣別</label><select class="fld" data-field="currency">'+curOpts+'</select></div>'
     + '<div><label class="e-lab">里程（總哩數，里程兌換才填）</label><input class="fld" type="number" step="1" min="0" inputmode="numeric" data-field="miles" value="'+(r.miles==null?"":r.miles)+'" placeholder="—"></div>'
-    + '<div><label class="e-lab">現金等值／人（台幣，里程票用）</label><input class="fld" type="number" step="1" min="0" inputmode="numeric" data-field="cash_equivalent_per_person_twd" value="'+(r.cash_equivalent_per_person_twd==null?"":r.cash_equivalent_per_person_twd)+'" placeholder="—"></div>'
-    + '<div class="full"><label class="e-lab">等值依據</label><input class="fld" type="text" data-field="cash_equivalent_note" value="'+esc(cleanDisplayText(r.cash_equivalent_note||""))+'"></div>'
+    + '<div class="full" data-ce-preview>'+cashEqPreviewHTML(r, r._id)+'</div>'
     + '<div class="full"><label class="e-lab">乘客</label><div class="pax-edit">'+paxEdit+'</div></div>'
     + '<div class="full"><label class="chip refund-chip"><input type="checkbox" data-refund="1"'+(refund?" checked":"")+'> 退票</label></div>'
     + '<div class="full refund-fields" data-refund-fields'+(refund?"":" hidden")+'><div class="refund-grid">'
@@ -3120,6 +3427,12 @@ function withCabin(s){
   return s;
 }
 function flightSegsDetailedFor(r){
+  if(Array.isArray(r.segments) && r.segments.length){
+    var pts = parseRoute(r.route) || [];
+    return r.segments.map(function(sg, i){
+      return {fno:sg.fno||"", date:sg.date||r.departure_date||"", from:(pts[i]?pts[i].code:""), to:(pts[i+1]?pts[i+1].code:""), cancelled:!!sg.cancelled, label:sg.label||""};
+    }).filter(function(sg){ return !!sg.fno; }).map(withCabin);
+  }
   var segs = parseRoute(r.route);
   var man = MANUAL_FNO[(r.departure_date||"")+"|"+(r.route||"")];
   if(man){
@@ -4089,12 +4402,56 @@ document.getElementById("typeFilter").addEventListener("change", function(e){
 });
 
 var listEl = document.getElementById("list");
-listEl.addEventListener("input", function(e){
-  if(e.target.classList && e.target.classList.contains("route-input")){
-    var card = e.target.closest("[data-id]");
-    var fmt = card ? card.querySelector(".route-head") : null;
-    if(fmt){ fmt.innerHTML = routeHTML(e.target.value); fitRoutes(); fitFlags(); }
+function readFormTemp(card){
+  function val(name){ var el = card.querySelector('[data-field="'+name+'"]'); return el ? el.value : ""; }
+  function num(name){ var v = val(name); var n = (v===""||v==null) ? null : parseFloat(v); return (n==null||isNaN(n)) ? null : n; }
+  var pax = [];
+  var boxes = card.querySelectorAll("[data-epax]");
+  for(var i=0;i<boxes.length;i++){ if(boxes[i].checked) pax.push(boxes[i].getAttribute("data-epax")); }
+  var route = "";
+  if(card.querySelector("[data-seg-editor]")) route = routeStrFromPoints(readSegEditor(card).points);
+  return {type:val("type"), miles:num("miles"), amount:num("amount"), currency:val("currency")||"TWD",
+    date:val("date"), departure_date:val("departure_date")||null, passengers:pax, route:route};
+}
+function refreshCePreview(card){
+  var box = card.querySelector("[data-ce-preview]");
+  if(box) box.innerHTML = cashEqPreviewHTML(readFormTemp(card), card.getAttribute("data-id"));
+}
+function refreshSegEditor(card){
+  var data = readSegEditor(card);
+  data.points.forEach(function(pt, i){
+    var el = card.querySelector('[data-seg-resolved="'+i+'"]');
+    if(el) el.textContent = pointResolvedText(pt);
+  });
+  for(var j=0;j<data.legs.length;j++){
+    var tag = card.querySelector('[data-seg-leg-tag="'+j+'"]');
+    var a = resolvePoint(data.points[j]), b = resolvePoint(data.points[j+1]);
+    if(tag) tag.textContent = "第"+(j+1)+"段"+((a&&b)?" "+a.code+"→"+b.code:"");
   }
+  var routeStr = routeStrFromPoints(data.points);
+  var preview = card.querySelector("[data-seg-preview] .route-head");
+  if(preview) preview.innerHTML = routeStr ? routeHTML(routeStr) : '<div class="route-flags"><span class="route-pending">航線待補：填目的地就會自動組成航線</span></div>';
+  /* 單筆卡的卡首航線同步即時更新（合併卡子筆只更新表單內預覽，不動整卡卡首） */
+  if(card.classList && card.classList.contains("card")){
+    var head = card.querySelector(":scope > .route-head");
+    if(head && routeStr) head.innerHTML = routeHTML(routeStr);
+  }
+  fitRoutes(); fitFlags();
+}
+listEl.addEventListener("input", function(e){
+  var card = e.target.closest ? e.target.closest("[data-id]") : null;
+  if(!card) return;
+  var editor = e.target.closest ? e.target.closest("[data-seg-editor]") : null;
+  if(editor){
+    editor.setAttribute("data-seg-dirty","1");
+    if(e.target.hasAttribute && e.target.hasAttribute("data-seg-date")) editor.setAttribute("data-seg-date-dirty","1");
+    refreshSegEditor(card);
+    refreshCePreview(card);
+    return;
+  }
+  var f = e.target.getAttribute ? e.target.getAttribute("data-field") : null;
+  if(f==="type" || f==="miles" || f==="amount" || f==="currency" || f==="date" || f==="departure_date" || (e.target.hasAttribute && e.target.hasAttribute("data-epax")))
+    refreshCePreview(card);
 });
 listEl.addEventListener("change", function(e){
   var t = e.target;
@@ -4105,9 +4462,12 @@ listEl.addEventListener("change", function(e){
   var cb = card.querySelector("[data-refund]");
   var sel = card.querySelector('[data-field="type"]');
   box.hidden = !((cb && cb.checked) || (sel && sel.value==="退票"));
+  refreshCePreview(card);
 });
 /* 按「確定」才讀取欄位值套用，不依賴 change 事件，iOS Safari 輸入中也能正確存檔 */
 function applyEditFields(card, r){
+  var before = {type:r.type, miles:r.miles, amount:r.amount, currency:r.currency, route:r.route,
+    pax:(r.passengers||[]).join(","), dep:r.departure_date};
   var fields = card.querySelectorAll("[data-field]");
   for(var i=0;i<fields.length;i++){
     var f = fields[i].getAttribute("data-field");
@@ -4121,7 +4481,6 @@ function applyEditFields(card, r){
       r[f] = v;
     }
   }
-  if(!r.route) r.route = "unknown";
   var set = {};
   var boxes = card.querySelectorAll("[data-epax]");
   for(var j=0;j<boxes.length;j++){ if(boxes[j].checked) set[boxes[j].getAttribute("data-epax")] = true; }
@@ -4135,7 +4494,41 @@ function applyEditFields(card, r){
   if((r.refunded || r.type==="退票") && r.original_amount!=null && r.refund_amount!=null){
     r.amount = Math.max(0, r.original_amount - r.refund_amount);
   }
+  /* 航段編輯器：有改過航點／航班號（或新增筆）才存航段並由航點自動組成航線；
+     沒碰航段的既有卡不動航線與航班號，定版呈現不受影響 */
+  var editor = card.querySelector("[data-seg-editor]");
+  var segDirty = editor && editor.getAttribute("data-seg-dirty")==="1";
+  var segDateDirty = editor && editor.getAttribute("data-seg-date-dirty")==="1";
+  var isNewRoute = !before.route || before.route==="unknown";
+  if(editor && (segDirty || isNewRoute)){
+    var segData = readSegEditor(card);
+    var routeStr = routeStrFromPoints(segData.points);
+    if(routeStr){
+      r.route = routeStr;
+      r.segments = segData.legs;
+      var legDates = segData.legs.map(function(l){ return l.date; }).filter(Boolean);
+      if(legDates.length && (segDateDirty || isNewRoute || !r.departure_date)){
+        r.departure_date = legDates[0];
+        var lastDate = legDates[legDates.length-1];
+        r.return_date = lastDate>legDates[0] ? lastDate : null;
+      }
+    }
+  }
+  if(!r.route) r.route = "unknown";
   recalcPer(r);
+  /* 里程票現金等值自動計算：只填里程＋稅金，按確定自動算，不用手填；
+     既有卡沒改里程／稅金／航線／乘客時保留原本等值，不覆蓋定版數字 */
+  if(r.type==="里程兌換" && !isRefund(r)){
+    var ceChanged = before.type!==r.type || before.miles!==r.miles || before.amount!==r.amount
+      || before.currency!==r.currency || before.route!==r.route || before.pax!==(r.passengers||[]).join(",");
+    if(ceChanged || r.cash_equivalent_per_person_twd==null){
+      var ce = computeCashEq(r, r._id);
+      if(ce){ r.cash_equivalent_per_person_twd = ce.perPerson; r.cash_equivalent_note = ce.note; }
+      else if(!r.miles){ r.cash_equivalent_per_person_twd = null; r.cash_equivalent_note = ""; }
+    }
+  } else if(before.type==="里程兌換" && !isRefund(r)){
+    r.cash_equivalent_per_person_twd = null; r.cash_equivalent_note = "";
+  }
 }
 function captureScroll(){ return window.pageYOffset || document.documentElement.scrollTop || 0; }
 function restoreScroll(y){
@@ -4147,9 +4540,12 @@ function restoreScroll(y){
 function confirmEdit(card){
   var id = card.getAttribute("data-id");
   var r = findRec(id);
+  var wasNew = editingIsNew;
   editingId = null; editingIsNew = false; armedDelete = null;
   if(!r){ render(); restoreScroll(editReturnScroll); editReturnScroll = null; return; }
   applyEditFields(card, r);
+  selType[r.type] = true;
+  if(wasNew) (r.passengers||[]).forEach(function(k){ selPax[k] = true; });
   save();
   var y = yearOf(r);
   if(Object.keys(selYears).length && /^\d{4}$/.test(y) && !selYears[y]){
@@ -4202,6 +4598,45 @@ function cancelEdit(card){
   restoreScroll(editReturnScroll); editReturnScroll = null;
 }
 listEl.addEventListener("click", function(e){
+  var segAdd = e.target.closest ? e.target.closest("[data-seg-add]") : null;
+  var segDel = e.target.closest ? e.target.closest("[data-seg-del-point]") : null;
+  if(segAdd || segDel){
+    var segCard = e.target.closest("[data-id]");
+    var segEditor = e.target.closest("[data-seg-editor]");
+    if(segCard && segEditor){
+      var cur = readSegEditor(segCard);
+      var focusIdx = -1;
+      if(segAdd){
+        var insertAt = Math.max(1, cur.points.length-1);
+        cur.points.splice(insertAt, 0, "");
+        cur.legs.splice(Math.max(0, insertAt-1), 0, {fno:"", date:"", cancelled:false, label:""});
+        focusIdx = insertAt;
+      } else {
+        var delIdx = parseInt(segDel.getAttribute("data-seg-del-point"), 10);
+        if(cur.points.length>2 && delIdx>=0 && delIdx<cur.points.length){
+          var nPts = cur.points.length;
+          cur.points.splice(delIdx, 1);
+          if(delIdx===0) cur.legs.splice(0, 1);
+          else if(delIdx===nPts-1) cur.legs.splice(cur.legs.length-1, 1);
+          else cur.legs.splice(delIdx, 1);
+        }
+      }
+      var listId = "";
+      var firstPoint = segEditor.querySelector("[data-seg-point]");
+      if(firstPoint) listId = firstPoint.getAttribute("list") || "";
+      var rows = segEditor.querySelector("[data-seg-rows]");
+      if(rows) rows.innerHTML = segEditorInnerHTML(cur.points, cur.legs, listId);
+      segEditor.setAttribute("data-seg-dirty","1");
+      segEditor.setAttribute("data-seg-date-dirty","1");
+      refreshSegEditor(segCard);
+      refreshCePreview(segCard);
+      if(focusIdx>=0){
+        var np = segEditor.querySelector('[data-seg-point="'+focusIdx+'"]');
+        if(np) np.focus();
+      }
+    }
+    return;
+  }
   var noteBtn = e.target.closest ? e.target.closest("[data-note]") : null;
   if(noteBtn){
     var nrec = noteBtn.closest("[data-id]");
@@ -4278,7 +4713,7 @@ listEl.addEventListener("click", function(e){
 document.getElementById("addBtn").addEventListener("click", function(){
   var today = new Date();
   var iso = today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
-  var nr = {_id:"n"+Date.now(), date:iso, departure_date:null, return_date:null, airline:"", platform:"", route:"", amount:null, currency:"TWD", type:"購票", passengers:["LI"], per_person_amount:null, miles:null, miles_per_person:null, miles_program:null, note:"", cash_equivalent_per_person_twd:null, cash_equivalent_note:"", refunded:false, original_amount:null, refund_amount:null, user_hidden:false};
+  var nr = {_id:"n"+Date.now(), date:iso, departure_date:null, return_date:null, airline:"", platform:"", route:"", amount:null, currency:"TWD", type:"購票", passengers:["LI"], per_person_amount:null, miles:null, miles_per_person:null, miles_program:null, note:"", cash_equivalent_per_person_twd:null, cash_equivalent_note:"", refunded:false, original_amount:null, refund_amount:null, user_hidden:false, segments:[]};
   flights.unshift(nr);
   selYears = {}; if(/^\d{4}$/.test(yearOf(nr))) selYears[yearOf(nr)] = true; selMonths = {}; monthOpen = false; selType["購票"]=true;
   editReturnScroll = captureScroll();
