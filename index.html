@@ -44,14 +44,14 @@ html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable;overflow-anchor:none}
 body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:15px;line-height:1.55;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
 html,body{overflow-x:hidden;overflow-x:clip}
 button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
-/* 整頁（卡片與下方內容）維持全寬：左右固定 14px，不套 safe-area-inset-right，避免右側狀態列把整頁往內縮；避開狀態列只做在頁首 .summary 與年份列右邊的排序＋設定（見下方） */
+/* 整頁（卡片與下方內容）維持全寬：左右固定 14px，不套 safe-area-inset-right，避免右側狀態列把整頁往內縮；避開狀態列只做在頁首總額列 .summary，年份／排序／設定列維持全寬靠右（見下方） */
 .wrap{max-width:900px;margin:0 auto;padding:18px 14px 48px 14px}
 .num{font-variant-numeric:tabular-nums;letter-spacing:.01em}
 
 /* summary */
 .summary{--sum-r:0px;position:relative;padding:4px 2px 6px;display:flex;flex-direction:column;flex-wrap:nowrap;gap:8px;align-items:stretch}
-/* 頁首底線不用 border（border 會整條穿到最右邊、壓到狀態列底下），改用 ::after：右端停在 --sum-r，與里程總額右緣切齊，一起避開右側狀態列 */
-.summary::after{content:"";position:absolute;left:0;right:var(--sum-r);bottom:0;height:2px;background:var(--text)}
+/* 頁首底線不用 border（border 會整條穿到最右邊、壓到狀態列底下），改用 ::after：右端比里程總額右緣再往右拉長 16px（離狀態列還有距離），仍停在狀態列之前 */
+.summary::after{content:"";position:absolute;left:0;right:max(0px,calc(var(--sum-r) - 16px));bottom:0;height:2px;background:var(--text)}
 .miles-toggle{appearance:none;-webkit-appearance:none;border:none;background:transparent;color:var(--muted);font:inherit;font-size:11px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:20px;height:19px;min-height:19px;padding:0;margin:0;border-radius:6px;flex:none}
 .miles-toggle:hover{background:var(--surface2);color:var(--text)}
 .miles-breakdown{flex:none;width:340px;max-width:100%;margin-left:auto;border-top:1px dashed var(--line);padding-top:8px;display:flex;flex-direction:column;gap:4px}
@@ -111,12 +111,11 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 #sumMilesItem.cash-eq-hidden{display:none}
 /* iPhone Duo 右邊是狀態列區域，但只擋右上角：右側內縮只做在頁首里程總額與底線（--sum-r 同步控制兩者右緣），
    內縮只留剛好避開狀態列的一點（約 14vw、56–68px），不要縮太多；卡片與下方內容維持全寬不動。
-   年份列右邊的排序＋設定同樣往左避開狀態列：.ytabs-wrap 加同一份右內縮，設定右緣與里程總額／底線右緣切齊，年份本身在剩下的寬度內橫向捲動。
+   年份／排序／設定列不內縮：維持全寬，設定右緣貼齊正常右邊距（與卡片同寬、靠右邊），年份本身在剩下的寬度內橫向捲動。
    系統有回報 safe-area-inset-right 且比這個大時以它為準、不重複扣。
    寬桌面版面置中、右邊已有留白，不再額外內縮。總額字級固定不縮，靠欄寬分配（里程欄只占文字寬）放得下 */
 @media (max-width:1024px){
   .summary{--sum-r:calc(2px + max(env(safe-area-inset-right,0px),clamp(56px,14vw,68px)));padding-right:var(--sum-r)}
-  .ytabs-wrap{padding-right:calc(2px + max(env(safe-area-inset-right,0px),clamp(56px,14vw,68px)))}
 }
 .miles-breakdown.cash-eq-hidden{visibility:hidden;pointer-events:none}
 
