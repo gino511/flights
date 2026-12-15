@@ -2843,6 +2843,7 @@ function airLogoHTML(name){
    下面先把常見國家與機場補進 CITY／CODE_EN／FLAG_COUNTRY（只補缺的，不覆寫既有定版對照），
    之後 parseRoute／國旗列／航線列全部照既有格式顯示（中文＋英文、TPE 台北 → KTM 加德滿都 → TPE 台北）。 */
 var EXTRA_CITY = [
+ ["上海虹橋","SHA","🇨🇳","Shanghai Hongqiao"],["安大略","ONT","🇺🇸","Ontario"],["下地島","SHI","🇯🇵","Miyakojima Shimojishima"],
  ["高雄","KHH","","Kaohsiung"],["台中","RMQ","","Taichung"],["台南","TNN","","Tainan"],["嘉義","CYI","","Chiayi"],["花蓮","HUN","","Hualien"],["桃園","TPE","","Taipei"],
  ["神戶","UKB","🇯🇵","Kobe"],["廣島","HIJ","🇯🇵","Hiroshima"],["鹿兒島","KOJ","🇯🇵","Kagoshima"],["熊本","KMJ","🇯🇵","Kumamoto"],["長崎","NGS","🇯🇵","Nagasaki"],["宮崎","KMI","🇯🇵","Miyazaki"],["大分","OIT","🇯🇵","Oita"],["北九州","KKJ","🇯🇵","Kitakyushu"],["佐賀","HSG","🇯🇵","Saga"],["新潟","KIJ","🇯🇵","Niigata"],["富山","TOY","🇯🇵","Toyama"],["靜岡","FSZ","🇯🇵","Shizuoka"],["茨城","IBR","🇯🇵","Ibaraki"],["青森","AOJ","🇯🇵","Aomori"],["秋田","AXT","🇯🇵","Akita"],["函館","HKD","🇯🇵","Hakodate"],["旭川","AKJ","🇯🇵","Asahikawa"],["帶廣","OBO","🇯🇵","Obihiro"],["釧路","KUH","🇯🇵","Kushiro"],["石垣島","ISG","🇯🇵","Ishigaki"],["德島","TKS","🇯🇵","Tokushima"],["高松","TAK","🇯🇵","Takamatsu"],["高知","KCZ","🇯🇵","Kochi"],["鳥取","TTJ","🇯🇵","Tottori"],["出雲","IZO","🇯🇵","Izumo"],["山口宇部","UBJ","🇯🇵","Yamaguchi Ube"],["奄美","ASJ","🇯🇵","Amami"],
  ["仁川","ICN","🇰🇷","Seoul Incheon"],["金浦","GMP","🇰🇷","Seoul Gimpo"],["首爾金浦","GMP","🇰🇷","Seoul Gimpo"],["光州","KWJ","🇰🇷","Gwangju"],["蔚山","USN","🇰🇷","Ulsan"],["務安","MWX","🇰🇷","Muan"],["襄陽","YNY","🇰🇷","Yangyang"],
@@ -2979,6 +2980,67 @@ function normalizeFno(v){
   var p = parseFno(v);
   return p ? p.display : "";
 }
+
+/* 日期輸入（2026-12-15 使用者回報：數字鍵盤打不出「-」、打 1/1 變十月）：
+   純數字連打自動加「-」：20260101 → 2026-01-01（月／日固定兩位，01 就是一月，不會變十月）；
+   月份第一位 2–9 時下一位自動當日（202625 → 2026-02-5）；貼上 2026/1/1、2026.1.1、2026-1-1
+   與只打 1/1（補今年）都解析成 2026-01-01 這種格式，存檔前一律 normalizeDateValue 正規化。 */
+function pad2Date(n){ n = String(n); return n.length<2 ? "0"+n : n; }
+function validYMD(y, m, d){
+  if(!(y>=1900 && y<=2100 && m>=1 && m<=12 && d>=1)) return false;
+  var dim = [31, ((y%4===0 && y%100!==0) || y%400===0) ? 29 : 28, 31,30,31,30,31,31,30,31,30,31][m-1];
+  return d<=dim;
+}
+function normalizeDateValue(raw){
+  var t = String(raw||"").trim();
+  if(!t) return "";
+  var m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if(!m) m = t.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if(m){
+    var y=+m[1], mo=+m[2], d=+m[3];
+    return validYMD(y,mo,d) ? y+"-"+pad2Date(mo)+"-"+pad2Date(d) : null;
+  }
+  m = t.match(/^(\d{1,2})[-/.](\d{1,2})$/);
+  if(m){
+    var y2 = new Date().getFullYear(), mo2=+m[1], d2=+m[2];
+    return validYMD(y2,mo2,d2) ? y2+"-"+pad2Date(mo2)+"-"+pad2Date(d2) : null;
+  }
+  return null;
+}
+function formatDateTyping(raw){
+  var t = String(raw||"").trim();
+  if(!t) return "";
+  if(/[/.]/.test(t)){
+    var n = normalizeDateValue(t);
+    if(n) return n;
+    return t.replace(/[/.]/g, "-");
+  }
+  var dig = t.replace(/\D/g, "").slice(0, 8);
+  if(dig.length<=4) return dig;
+  var y = dig.slice(0,4), rest = dig.slice(4), mo, d;
+  if(rest.length>=2 && rest.charAt(0)>"1"){ mo = "0"+rest.charAt(0); d = rest.slice(1,3); }
+  else { mo = rest.slice(0,2); d = rest.slice(2,4); }
+  if(d.length===1 && d>"3") d = "0"+d;
+  return y+"-"+mo+(d ? "-"+d : "");
+}
+function isDateInputEl(el){
+  return !!(el && el.hasAttribute && (el.hasAttribute("data-seg-date")
+    || el.getAttribute("data-field")==="date" || el.getAttribute("data-field")==="departure_date"));
+}
+function autoFormatDateEl(el){
+  var before = el.value;
+  var atEnd = (el.selectionStart==null || el.selectionStart>=before.length);
+  var after = formatDateTyping(before);
+  if(after!==before){
+    el.value = after;
+    if(atEnd && el.setSelectionRange){ try{ el.setSelectionRange(after.length, after.length); }catch(e){} }
+  }
+}
+
+/* 常用航班號 → 航線對照（2026-12-15 補齊）：CI／CX／BR／JX 台灣常用航線＋使用者 Flighty
+   匯出（2026-12-13）裡這四家全部實際飛過的航段；只收有把握的班表，不猜。
+   同號多段（CX530 香港-台北-名古屋、BR67 台北-曼谷-倫敦等）存陣列，查詢時讓使用者點選。 */
+var COMMON_FNO_ROUTES = {"BR10":"TPE-YVR","BR101":"FUK-TPE","BR102":"TPE-FUK","BR105":"FUK-TPE","BR106":"TPE-FUK","BR107":"NRT-KHH","BR108":"KHH-NRT","BR109":"MYJ-TPE","BR11":"LAX-TPE","BR110":"TPE-MYJ","BR111":"OKA-TPE","BR112":"TPE-OKA","BR115":"CTS-TPE","BR116":"TPE-CTS","BR117":"SDJ-TPE","BR118":"TPE-SDJ","BR119":"FUK-KHH","BR12":"TPE-LAX","BR120":"KHH-FUK","BR121":"AOJ-TPE","BR122":"TPE-AOJ","BR129":"KIX-TPE","BR130":"TPE-KIX","BR131":"KIX-TPE","BR132":"TPE-KIX","BR133":"UKB-TPE","BR134":"TPE-UKB","BR145":"ICN-KHH","BR146":"KHH-ICN","BR147":"KIX-KHH","BR148":"KHH-KIX","BR15":"LAX-TPE","BR155":"GMP-TSA","BR156":"TSA-GMP","BR157":"KMQ-TPE","BR158":"TPE-KMQ","BR159":"ICN-TPE","BR16":"TPE-LAX","BR160":"TPE-ICN","BR163":"PUS-TPE","BR164":"TPE-PUS","BR165":"CTS-TPE","BR166":"TPE-CTS","BR169":"ICN-TPE","BR17":"SFO-TPE","BR170":"TPE-ICN","BR171":"ICN-KHH","BR172":"KHH-ICN","BR177":"KIX-TPE","BR178":"TPE-KIX","BR18":"TPE-SFO","BR180":"TPE-KIX","BR181":"KIX-KHH","BR182":"KHH-KIX","BR183":"NRT-TPE","BR184":"TPE-NRT","BR185":"OKA-TPE","BR186":"TPE-OKA","BR189":"HND-TSA","BR190":"TSA-HND","BR191":"HND-TSA","BR192":"TSA-HND","BR195":"NRT-TPE","BR196":"TPE-NRT","BR197":"NRT-TPE","BR198":"TPE-NRT","BR201":"TPE-BKK","BR202":"BKK-TPE","BR205":"TPE-BKK","BR206":"BKK-TPE","BR211":"TPE-BKK","BR212":"BKK-TPE","BR215":"TPE-SIN","BR216":"SIN-TPE","BR217":"TPE-KUL","BR218":"KUL-TPE","BR225":"TPE-SIN","BR226":"SIN-TPE","BR227":"TPE-KUL","BR228":"KUL-TPE","BR23":"SEA-TPE","BR233":"TPE-CRK","BR234":"CRK-TPE","BR237":"TPE-CGK","BR238":"CGK-TPE","BR24":"TPE-SEA","BR25":"SEA-TPE","BR255":"TPE-DPS","BR256":"DPS-TPE","BR257":"TPE-CNX","BR258":"CNX-TPE","BR26":"TPE-SEA","BR261":"TPE-MNL","BR262":"MNL-TPE","BR265":"TPE-KTI","BR266":"KTI-TPE","BR27":"SFO-TPE","BR271":"TPE-MNL","BR272":"MNL-TPE","BR277":"TPE-MNL","BR278":"MNL-TPE","BR28":"TPE-SFO","BR281":"TPE-CEB","BR282":"CEB-TPE","BR3":"IAD-TPE","BR31":"JFK-TPE","BR32":"TPE-JFK","BR325":"TPE-BNE","BR326":"BNE-TPE","BR35":"YYZ-TPE","BR36":"TPE-YYZ","BR367":"TPE-DEL","BR368":"DEL-TPE","BR381":"TPE-SGN","BR382":"SGN-TPE","BR383":"TPE-DAD","BR384":"DAD-TPE","BR385":"TPE-HAN","BR386":"HAN-TPE","BR391":"TPE-SGN","BR392":"SGN-TPE","BR395":"TPE-SGN","BR396":"SGN-TPE","BR397":"TPE-HAN","BR398":"HAN-TPE","BR4":"TPE-IAD","BR49":"DFW-TPE","BR5":"LAX-TPE","BR50":"TPE-DFW","BR51":"IAH-TPE","BR52":"TPE-IAH","BR55":"ORD-TPE","BR56":"TPE-ORD","BR6":"TPE-LAX","BR61":["TPE-BKK","BKK-VIE"],"BR62":["VIE-BKK","BKK-TPE"],"BR65":"TPE-VIE","BR66":"VIE-TPE","BR67":["BKK-LHR","TPE-BKK"],"BR68":["BKK-TPE","LHR-BKK"],"BR7":"SFO-TPE","BR705":"PVG-KHH","BR706":"KHH-PVG","BR707":"TPE-CAN","BR708":"CAN-TPE","BR71":"TPE-MUC","BR711":"PVG-TPE","BR712":"TPE-PVG","BR715":"PEK-TPE","BR716":"TPE-PEK","BR72":"MUC-TPE","BR721":"PVG-TPE","BR722":"TPE-PVG","BR75":["TPE-BKK","BKK-AMS"],"BR751":"PVG-TPE","BR752":"TPE-PVG","BR757":"HGH-TPE","BR758":"TPE-HGH","BR76":["AMS-BKK","BKK-TPE"],"BR765":"TPE-TFU","BR766":"TFU-TPE","BR771":"SHA-TSA","BR772":"TSA-SHA","BR8":"TPE-SFO","BR801":"TPE-MFM","BR802":"MFM-TPE","BR805":"TPE-MFM","BR806":"MFM-TPE","BR807":"TPE-MFM","BR808":"MFM-TPE","BR809":"TPE-HKG","BR810":"HKG-TPE","BR811":"TPE-MFM","BR812":"MFM-TPE","BR827":"TPE-HKG","BR828":"HKG-TPE","BR829":"KHH-MFM","BR830":"MFM-KHH","BR833":"KHH-MFM","BR834":"MFM-KHH","BR845":"KHH-HKG","BR846":"HKG-KHH","BR849":"KHH-HKG","BR850":"HKG-KHH","BR851":"TPE-HKG","BR852":"HKG-TPE","BR855":"TPE-HKG","BR856":"HKG-TPE","BR857":"TPE-HKG","BR858":"HKG-TPE","BR867":"TPE-HKG","BR868":"HKG-TPE","BR869":"TPE-HKG","BR87":"TPE-CDG","BR870":"HKG-TPE","BR871":"TPE-HKG","BR872":"HKG-TPE","BR88":"CDG-TPE","BR891":"TPE-HKG","BR892":"HKG-TPE","BR9":"YVR-TPE","BR95":"TPE-MXP","BR96":"MXP-TPE","CI1":"HNL-TPE","CI100":"TPE-NRT","CI101":"NRT-TPE","CI102":"KHH-NRT","CI103":"NRT-KHH","CI104":"TPE-NRT","CI105":"NRT-TPE","CI106":"TPE-NRT","CI107":"NRT-TPE","CI108":"TPE-NRT","CI109":"NRT-TPE","CI11":"JFK-TPE","CI110":"TPE-FUK","CI111":"FUK-TPE","CI112":"TPE-HIJ","CI113":"HIJ-TPE","CI116":"TPE-FUK","CI117":"FUK-TPE","CI118":"TPE-KOJ","CI119":"KOJ-TPE","CI12":"TPE-JFK","CI120":"TPE-OKA","CI121":"OKA-TPE","CI122":"TPE-OKA","CI123":"OKA-TPE","CI126":"KHH-NRT","CI127":"NRT-KHH","CI128":"TPE-FUK","CI129":"FUK-TPE","CI130":"TPE-CTS","CI131":"CTS-TPE","CI132":"KHH-OKA","CI133":"OKA-KHH","CI138":"KHH-FUK","CI139":"FUK-KHH","CI150":"TPE-NGO","CI151":"NGO-TPE","CI152":"TPE-KIX","CI153":"KIX-TPE","CI154":"TPE-NGO","CI155":"NGO-TPE","CI156":"TPE-KIX","CI157":"KIX-TPE","CI158":"TPE-KIX","CI160":"TPE-ICN","CI161":"ICN-TPE","CI162":"TPE-ICN","CI163":"ICN-TPE","CI164":"KHH-ICN","CI165":"ICN-KHH","CI166":"KHH-KIX","CI167":"KIX-KHH","CI170":"TPE-TOY","CI171":"TOY-TPE","CI172":"TPE-KIX","CI173":"KIX-TPE","CI176":"KHH-KIX","CI177":"KIX-KHH","CI178":"TPE-TAK","CI179":"TAK-TPE","CI184":"KHH-GMP","CI185":"GMP-KHH","CI186":"TPE-PUS","CI187":"PUS-TPE","CI188":"TPE-PUS","CI189":"PUS-TPE","CI190":"TPE-PUS","CI191":"PUS-TPE","CI194":"TPE-KMJ","CI195":"KMJ-TPE","CI198":"KHH-KMJ","CI199":"KMJ-KHH","CI2":"TPE-HNL","CI201":"TSA-SHA","CI202":"SHA-TSA","CI21":"SEA-TPE","CI22":"TPE-SEA","CI220":"TSA-HND","CI221":"HND-TSA","CI222":"TSA-HND","CI223":"HND-TSA","CI23":"ONT-TPE","CI24":"TPE-ONT","CI25":"GUM-TPE","CI26":"TPE-GUM","CI260":"TSA-GMP","CI261":"GMP-TSA","CI27":"ROR-TPE","CI278":"TPE-TAK","CI279":"TAK-TPE","CI28":"TPE-ROR","CI29":"ROR-TPE","CI3":"SFO-TPE","CI30":"TPE-ROR","CI31":"YVR-TPE","CI310":"RMQ-OKA","CI311":"OKA-RMQ","CI312":"RMQ-OKA","CI313":"OKA-RMQ","CI32":"TPE-YVR","CI35":"PHX-TPE","CI36":"TPE-PHX","CI370":"TPE-TOY","CI371":"TOY-TPE","CI394":"TPE-KMJ","CI395":"KMJ-TPE","CI4":"TPE-SFO","CI501":"TPE-PVG","CI502":"PVG-TPE","CI503":"TPE-PVG","CI504":"PVG-TPE","CI505":"TPE-PVG","CI506":"PVG-TPE","CI509":"TPE-WUX","CI51":"TPE-SYD","CI511":"TPE-PEK","CI512":"PEK-TPE","CI517":"TPE-PEK","CI518":"PEK-TPE","CI52":"SYD-TPE","CI521":"TPE-CAN","CI522":"CAN-TPE","CI527":"TPE-SZX","CI528":"SZX-TPE","CI53":["TPE-BNE","BNE-AKL"],"CI54":["AKL-BNE","BNE-TPE"],"CI551":"TPE-TFU","CI552":"TFU-TPE","CI57":"TPE-MEL","CI58":"MEL-TPE","CI581":"KHH-PVG","CI582":"PVG-KHH","CI583":"KHH-PVG","CI584":"PVG-KHH","CI585":"KHH-SZX","CI586":"SZX-KHH","CI593":"KHH-CKG","CI594":"CKG-KHH","CI601":"TPE-HKG","CI602":"HKG-TPE","CI61":"TPE-FRA","CI62":"FRA-TPE","CI63":"TPE-VIE","CI64":"VIE-TPE","CI67":"TPE-PRG","CI68":"PRG-TPE","CI7":"LAX-TPE","CI701":"TPE-MNL","CI702":"MNL-TPE","CI703":"TPE-MNL","CI704":"MNL-TPE","CI705":"TPE-CEB","CI706":"CEB-TPE","CI709":"TPE-MNL","CI710":"MNL-TPE","CI711":"KHH-MNL","CI712":"MNL-KHH","CI721":"TPE-KUL","CI722":"KUL-TPE","CI73":"TPE-AMS","CI731":"TPE-PEN","CI732":"PEN-TPE","CI74":"AMS-TPE","CI75":"TPE-FCO","CI752":"SIN-TPE","CI753":"TPE-SIN","CI754":"SIN-TPE","CI755":"TPE-SIN","CI756":"SIN-TPE","CI757":"KHH-SIN","CI758":"SIN-KHH","CI76":"FCO-TPE","CI761":"TPE-CGK","CI762":"CGK-TPE","CI763":"TPE-CGK","CI764":"CGK-TPE","CI771":"TPE-DPS","CI772":"DPS-TPE","CI781":"TPE-SGN","CI782":"SGN-TPE","CI783":"TPE-SGN","CI784":"SGN-TPE","CI787":"TPE-DAD","CI788":"DAD-TPE","CI789":"TPE-DAD","CI790":"DAD-TPE","CI791":"TPE-HAN","CI792":"HAN-TPE","CI793":"TPE-HAN","CI794":"HAN-TPE","CI8":"TPE-LAX","CI81":"TPE-LHR","CI82":"LHR-TPE","CI831":"TPE-BKK","CI832":"BKK-TPE","CI833":"TPE-BKK","CI834":"BKK-TPE","CI835":"TPE-BKK","CI836":"BKK-TPE","CI837":"TPE-BKK","CI838":"BKK-TPE","CI839":"KHH-BKK","CI840":"BKK-KHH","CI851":"TPE-CNX","CI852":"CNX-TPE","CI853":"TPE-CNX","CI854":"CNX-TPE","CI861":"TPE-KTI","CI862":"KTI-TPE","CI863":"TPE-KTI","CI864":"KTI-TPE","CI903":"TPE-HKG","CI904":"HKG-TPE","CI909":"TPE-HKG","CI910":"HKG-TPE","CI915":"TPE-HKG","CI916":"HKG-TPE","CI919":"TPE-HKG","CI920":"HKG-TPE","CI921":"TPE-HKG","CI922":"HKG-TPE","CI923":"TPE-HKG","CI924":"HKG-TPE","CI933":"KHH-HKG","CI934":"HKG-KHH","CI935":"KHH-HKG","CI936":"HKG-KHH","CX134":"MEL-HKG","CX140":"PER-HKG","CX143":"HKG-PER","CX163":"HKG-MEL","CX315":"HKG-MAD","CX372":"MAD-HKG","CX400":"HKG-TPE","CX402":"HKG-TPE","CX407":"TPE-HKG","CX408":"HKG-TPE","CX420":"HKG-TPE","CX421":"TPE-HKG","CX423":"KHH-HKG","CX424":"HKG-KHH","CX431":"KHH-HKG","CX432":"HKG-KHH","CX443":"TPE-HKG","CX448":"HKG-KHH","CX449":"KHH-HKG","CX450":"HKG-TPE","CX451":"TPE-HKG","CX452":"HKG-KHH","CX458":"HKG-KHH","CX459":"KHH-HKG","CX461":"TPE-HKG","CX464":"HKG-TPE","CX466":"HKG-TPE","CX469":"TPE-HKG","CX472":"HKG-TPE","CX473":"TPE-HKG","CX479":"TPE-HKG","CX488":"HKG-TPE","CX489":"TPE-HKG","CX494":"HKG-TPE","CX495":"TPE-HKG","CX498":"HKG-TPE","CX499":"TPE-HKG","CX530":["TPE-NGO","HKG-TPE"],"CX531":["NGO-TPE","TPE-HKG"],"CX564":["HKG-TPE","TPE-KIX"],"CX565":["KIX-TPE","TPE-HKG"],"CX580":"HKG-CTS","CX581":"CTS-HKG","CX588":"HKG-FUK","CX589":"FUK-HKG","CX603":"HKG-KTM","CX621":"HKG-PEN","CX634":"PEN-HKG","CX640":"KTM-HKG","CX988":"HKG-CAN","CX989":"CAN-HKG","JX1":"LAX-TPE","JX10":"TPE-ONT","JX101":"TPE-PRG","JX102":"PRG-TPE","JX11":"SFO-TPE","JX12":"TPE-SFO","JX1320":"RMQ-NGO","JX1321":"NGO-RMQ","JX2":"TPE-LAX","JX201":"TPE-MFM","JX202":"MFM-TPE","JX203":"TPE-MFM","JX204":"MFM-TPE","JX205":"TPE-MFM","JX206":"MFM-TPE","JX233":"TPE-HKG","JX234":"HKG-TPE","JX235":"TPE-HKG","JX236":"HKG-TPE","JX25":"PHX-TPE","JX26":"TPE-PHX","JX300":"RMQ-TAK","JX301":"TAK-RMQ","JX302":"RMQ-OKA","JX303":"OKA-RMQ","JX306":"RMQ-UKB","JX307":"UKB-RMQ","JX308":"RMQ-SHI","JX309":"SHI-RMQ","JX31":"SEA-TPE","JX310":"RMQ-PUS","JX311":"PUS-RMQ","JX312":"RMQ-OKA","JX313":"OKA-RMQ","JX314":"RMQ-NRT","JX315":"NRT-RMQ","JX316":"RMQ-KMJ","JX317":"KMJ-RMQ","JX318":"RMQ-CTS","JX319":"CTS-RMQ","JX32":"TPE-SEA","JX327":"RMQ-DAD","JX328":"DAD-RMQ","JX329":"RMQ-MFM","JX330":"MFM-RMQ","JX331":"RMQ-MFM","JX332":"MFM-RMQ","JX333":"RMQ-PQC","JX334":"PQC-RMQ","JX5":"LAX-TPE","JX6":"TPE-LAX","JX701":"TPE-DAD","JX702":"DAD-TPE","JX703":"TPE-DAD","JX704":"DAD-TPE","JX705":"TPE-PQC","JX706":"PQC-TPE","JX711":"TPE-SGN","JX712":"SGN-TPE","JX713":"TPE-SGN","JX714":"SGN-TPE","JX715":"TPE-HAN","JX716":"HAN-TPE","JX717":"TPE-HAN","JX718":"HAN-TPE","JX721":"TPE-PEN","JX722":"PEN-TPE","JX725":"TPE-KUL","JX726":"KUL-TPE","JX741":"TPE-BKK","JX742":"BKK-TPE","JX745":"TPE-BKK","JX746":"BKK-TPE","JX751":"TPE-CNX","JX752":"CNX-TPE","JX761":"TPE-CGK","JX762":"CGK-TPE","JX765":"TPE-DPS","JX766":"DPS-TPE","JX771":"TPE-SIN","JX772":"SIN-TPE","JX781":"TPE-CEB","JX782":"CEB-TPE","JX783":"TPE-CEB","JX784":"CEB-TPE","JX785":"TPE-MNL","JX786":"MNL-TPE","JX789":"TPE-CRK","JX790":"CRK-TPE","JX791":"TPE-CRK","JX792":"CRK-TPE","JX800":"TPE-NRT","JX801":"NRT-TPE","JX802":"TPE-NRT","JX803":"NRT-TPE","JX804":"TPE-NRT","JX805":"NRT-TPE","JX820":"TPE-KIX","JX821":"KIX-TPE","JX822":"TPE-KIX","JX823":"KIX-TPE","JX834":"TPE-UKB","JX835":"UKB-TPE","JX838":"TPE-NGO","JX839":"NGO-TPE","JX840":"TPE-FUK","JX841":"FUK-TPE","JX846":"TPE-KMJ","JX847":"KMJ-TPE","JX850":"TPE-CTS","JX851":"CTS-TPE","JX860":"TPE-HKD","JX861":"HKD-TPE","JX862":"TPE-SDJ","JX863":"SDJ-TPE","JX870":"TPE-OKA","JX871":"OKA-TPE","JX886":"TPE-SHI","JX887":"SHI-TPE","JX890":"TPE-SHI","JX891":"SHI-TPE","JX9":"ONT-TPE","JX900":"TPE-PUS","JX901":"PUS-TPE","JX902":"TPE-PUS","JX903":"PUS-TPE"};
 /* 航班號 → 航線對照：由頁內既有紀錄即時建立（Flighty 航班號表 FLIGHT_NO、未來航班 MANUAL_FNO、
    使用者自己存過的 segments、候補未上的 BR206），不外連查詢、不瞎編；每次查詢重建，新存的航段立刻能查。
    同一航班號有多條航線時（例 BR68 倫敦→曼谷與曼谷→台北）回傳全部候選，由日期／目前航點分辨，分不出就讓使用者點選。 */
@@ -3018,6 +3080,20 @@ function fnoRouteIndex(){
     });
   }
   add("BR 206", "BKK", "TPE", "2023-06-27"); /* 候補未上段（見 waitlistFailedSeg） */
+  Object.keys(COMMON_FNO_ROUTES).forEach(function(k){
+    var v = COMMON_FNO_ROUTES[k];
+    var list = Array.isArray(v) ? v : [v];
+    list.forEach(function(r){
+      var p = r.split("-"); add(k, p[0], p[1], "");
+    });
+    /* 既有紀錄的正規化寫法（TSA→TPE、HND→NRT，如 BR190 存成 TPE-NRT）與常用表同一航線時只留常用表寫法，不跳出兩個候選 */
+    if(idx[k]) idx[k] = idx[k].filter(function(c){
+      return list.indexOf(c.from+"-"+c.to)>=0 || !list.some(function(r){
+        var p = r.split("-");
+        return normAirport(p[0])===normAirport(c.from) && normAirport(p[1])===normAirport(c.to);
+      });
+    });
+  });
   return idx;
 }
 function pointTextOfCode(code){
@@ -3185,7 +3261,7 @@ function segEditorInnerHTML(points, legs, listId){
       var a = resolvePoint(points[i]), b = resolvePoint(points[i+1]);
       html += '<div class="seg-leg"><span class="seg-leg-tag" data-seg-leg-tag="'+i+'">第'+(i+1)+'段'+((a&&b)?" "+a.code+"→"+b.code:"")+'</span>'
         + '<input class="fld seg-fno-in" type="text" autocomplete="off" autocapitalize="characters" data-seg-fno="'+i+'" value="'+esc((leg.fno||"").replace(/\s+/g,""))+'" placeholder="航班號，例 BR160" aria-label="第'+(i+1)+'段航班號">'
-        + '<input class="fld seg-date-in" type="text" inputmode="numeric" autocomplete="off" data-seg-date="'+i+'" value="'+esc(leg.date||"")+'" placeholder="日期 YYYY-MM-DD" aria-label="第'+(i+1)+'段日期">'
+        + '<input class="fld seg-date-in" type="text" inputmode="numeric" autocomplete="off" data-seg-date="'+i+'" value="'+esc(leg.date||"")+'" placeholder="YYYY-MM-DD" aria-label="第'+(i+1)+'段日期">'
         + (leg.cancelled ? '<input type="hidden" data-seg-cancelled="'+i+'" value="'+esc(leg.label||"未候補上")+'">' : "")
         + '</div>'
         + '<div class="seg-fno-hint" data-seg-fno-hint="'+i+'" hidden></div>';
@@ -3214,7 +3290,7 @@ function readSegEditor(card){
     var f = card.querySelector('[data-seg-fno="'+j+'"]');
     var d = card.querySelector('[data-seg-date="'+j+'"]');
     var c = card.querySelector('[data-seg-cancelled="'+j+'"]');
-    legs.push({fno:normalizeFno(f?f.value:""), date:d?String(d.value||"").trim():"", cancelled:!!c, label:c?c.value:""});
+    legs.push({fno:normalizeFno(f?f.value:""), date:d?(normalizeDateValue(d.value)||String(d.value||"").trim()):"", cancelled:!!c, label:c?c.value:""});
   }
   return {points:points, legs:legs};
 }
@@ -4591,7 +4667,7 @@ function readFormTemp(card){
   var route = "";
   if(card.querySelector("[data-seg-editor]")) route = routeStrFromPoints(readSegEditor(card).points);
   return {type:val("type"), miles:num("miles"), amount:num("amount"), currency:val("currency")||"TWD",
-    date:val("date"), departure_date:val("departure_date")||null, passengers:pax, route:route};
+    date:normalizeDateValue(val("date"))||val("date"), departure_date:normalizeDateValue(val("departure_date"))||val("departure_date")||null, passengers:pax, route:route};
 }
 function refreshCePreview(card){
   var box = card.querySelector("[data-ce-preview]");
@@ -4619,6 +4695,7 @@ function refreshSegEditor(card){
   fitRoutes(); fitFlags();
 }
 listEl.addEventListener("input", function(e){
+  if(isDateInputEl(e.target)) autoFormatDateEl(e.target);
   var card = e.target.closest ? e.target.closest("[data-id]") : null;
   if(!card) return;
   var editor = e.target.closest ? e.target.closest("[data-seg-editor]") : null;
@@ -4645,6 +4722,7 @@ listEl.addEventListener("input", function(e){
 });
 listEl.addEventListener("change", function(e){
   var t = e.target;
+  if(isDateInputEl(t)){ var nd = normalizeDateValue(t.value); if(nd) t.value = nd; }
   if(!t || !t.closest) return;
   if(t.hasAttribute && t.hasAttribute("data-seg-fno")){
     var fcard = t.closest("[data-id]");
@@ -4671,7 +4749,9 @@ function applyEditFields(card, r){
       var n = (v==="" || v==null) ? null : parseFloat(v);
       r[f] = (n==null || isNaN(n)) ? null : n;
     } else if(f==="departure_date"){
-      r[f] = (v==="" || v==null) ? null : v;
+      r[f] = (v==="" || v==null) ? null : (normalizeDateValue(v) || v);
+    } else if(f==="date"){
+      r[f] = normalizeDateValue(v) || v;
     } else {
       r[f] = v;
     }
