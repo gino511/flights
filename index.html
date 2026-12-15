@@ -921,8 +921,8 @@ var flights = loadFlights();
 var selPax = {LI:true, LEE:false, WENG:false};
 var selYears = {}; /* 年份複選：空物件＝All-Time 全部年份；有選時只顯示選到的年份（可同時選兩三年一起看，總額與筆數照選到的年份加總） */
 function onlySelYear(){ var ks = Object.keys(selYears); return ks.length===1 ? ks[0] : null; }
-var selMonths = {}; /* 月份複選（只在選單一年份時可用）：空物件＝全年；有勾選時只顯示勾到的月份 */
-var monthOpen = false; /* 月份列預設不展開：只選一年時再點該年份才展開、再點收起（同舊版）；選多年時不顯示月份列 */
+var selMonths = {}; /* 月份複選（單一年份與複選多年都可用，月份套用到所有選到的年份）：空物件＝全年；有勾選時只顯示勾到的月份 */
+var monthOpen = false; /* 月份列預設不展開：只選一年時再點該年份展開／收起；長按進入複選多年時自動展開月份列供複選月份 */
 var sortDir = "desc"; /* desc＝由新到舊（預設）、asc＝由舊到新 */
 var selType = {"購票":true,"里程兌換":true,"改票":true,"升艙":true,"退票":true,"其他費用":true};
 var PREF_KEY = "li-flights-cashEq";
@@ -2594,7 +2594,7 @@ function shareOf(r){
 function visible(r){
   if(r.hidden) return false; /* Mom/爸媽單獨行程（使用者未同行）：一律不顯示、不計入總額與筆數 */
   if(Object.keys(selYears).length && !selYears[yearOf(r)]) return false;
-  if(onlySelYear() && Object.keys(selMonths).length && !selMonths[ymOf(r).slice(5,7)]) return false;
+  if(Object.keys(selYears).length && Object.keys(selMonths).length && !selMonths[ymOf(r).slice(5,7)]) return false;
   if(selType[r.type]===false) return false;
   var pax = r.passengers||[];
   /* 蒙古趟與北京改票：只勾我時同卡子筆仍完整呈現（蒙古 Dad 退票、北京 WENG 改票），金額份額仍依勾選計（見 shareOf／groupCardHTML 蒙古合計） */
@@ -2706,7 +2706,7 @@ function renderFilters(){
   }).join("");
   var years = allYears();
   Object.keys(selYears).forEach(function(y){ if(years.indexOf(y)<0) delete selYears[y]; });
-  if(!onlySelYear()){ selMonths = {}; monthOpen = false; } /* 全部年份或複選多年時沒有月份篩選 */
+  if(!Object.keys(selYears).length){ selMonths = {}; monthOpen = false; } /* All-Time 全部年份時沒有月份篩選；單年與複選多年都可複選月份 */
   var allOn = !Object.keys(selYears).length;
   var tabs = ['<button type="button" class="ytab'+(allOn?" on":"")+'" data-year="ALL" aria-pressed="'+allOn+'">All-Time</button>'];
   years.forEach(function(y){
@@ -2716,11 +2716,10 @@ function renderFilters(){
   /* 月份橫放：選了年份並展開時，在年份列下方橫向列出（全年＋1–12月，由小到大），可複選；沒資料的月份反白不可選 */
   var mtEl = document.getElementById("monthTabs");
   if(mtEl){
-    var onlyY = onlySelYear();
-    if(onlyY && monthOpen){
+    if(Object.keys(selYears).length && monthOpen){
       var mset = {};
       flights.forEach(function(r){
-        if(yearOf(r)===onlyY){
+        if(selYears[yearOf(r)]){
           var mm = String(effDate(r)||"").slice(5,7);
           if(/^\d{2}$/.test(mm)) mset[mm] = true;
         }
@@ -4582,7 +4581,9 @@ document.getElementById("paxFilter").addEventListener("change", function(e){
 var yearLongTimer = null, yearLongFired = false, yearPressXY = null;
 function toggleYearMulti(y){
   if(selYears[y]) delete selYears[y]; else selYears[y] = true;
-  selMonths = {}; monthOpen = false;
+  var n = Object.keys(selYears).length;
+  if(!n){ selMonths = {}; monthOpen = false; }
+  else if(n>1){ monthOpen = true; } /* 複選多年：展開月份列，月份可複選並套用到所有選到的年份（已選月份保留） */
   renderFilters(); render();
 }
 (function(){
