@@ -416,13 +416,15 @@ select.fld{appearance:auto}
 .seg-leg .seg-date-in{flex:1.2 1 0}
 .seg-leg-tag{flex:none;font-size:11.5px;color:var(--faint);white-space:nowrap}
 .seg-del{flex:none;appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:8px;width:32px;height:32px;min-height:32px;padding:0;font:inherit;font-size:14px;line-height:1;cursor:pointer}
+.seg-fno-hint{padding-left:40px;font-size:12px;color:var(--muted);line-height:1.6;min-width:0;overflow-wrap:anywhere}
+.seg-fno-hint .seg-fno-pick{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--accent-strong);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font:inherit;font-size:12px;font-weight:700;cursor:pointer;min-height:28px}
 .seg-add{align-self:flex-start;appearance:none;border:1px dashed var(--line);background:transparent;color:var(--accent-strong);border-radius:9px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;min-height:34px}
 .seg-preview{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface2);min-width:0;overflow:hidden}
 .seg-preview .route-head{margin:0}
 .ce-auto{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--miles-bg);color:var(--text);font-size:13.5px;line-height:1.5;min-width:0;overflow-wrap:anywhere}
 .ce-auto b{font-weight:900}
 .ce-auto .ce-auto-sub{display:block;font-size:12px;color:var(--muted)}
-@media (max-width:560px){.seg-leg{padding-left:0}.seg-point-tag{width:30px}.seg-resolved{max-width:38%}}
+@media (max-width:560px){.seg-leg{padding-left:0}.seg-fno-hint{padding-left:0}.seg-point-tag{width:30px}.seg-resolved{max-width:38%}}
 .pax-edit{display:flex;flex-wrap:wrap;gap:6px}
 .pax-edit .chip{min-height:36px;padding:4px 10px;font-size:13px}
 .card-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
@@ -2785,7 +2787,7 @@ function noteHTML(r){
 var ICON_EDIT = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>';
 var ICON_TRASH = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
 /* 航空公司小 logo（只列已驗證來源的常見航空；複合航空 A/B 兩家都顯示各自的小 logo；沒有把握的留空不硬湊） */
-var AIRLINE_LOGOS = {"長榮航空":"eva","國泰航空":"cathay","泰國航空":"thai","台灣虎航":"tigerair","越捷航空":"vietjet","全日空":"ana","阿聯酋航空":"emirates","澳門航空":"air-macau","新加坡航空":"singapore","芬蘭航空":"finnair","葡萄牙航空":"tap","加拿大航空":"air-canada","伊比利亞航空":"iberia","廈門航空":"xiamenair","埃及航空":"egyptair","汶萊皇家航空":"royal-brunei","亞洲航空":"airasia","易斯達航空":"eastar","德威航空":"tway","日本航空":"jal","南方航空":"china-southern","冰島航空":"icelandair","曼谷航空":"bangkok-airways","大韓航空":"korean-air","愛琴海航空":"aegean","中華航空":"china-airlines","立榮航空":"uni-air","中國國際航空":"air-china","中國東方航空":"china-eastern","東方航空":"china-eastern","馬來西亞航空":"malaysia","海南航空":"hainan","華信航空":"mandarin","星宇航空":"starlux","四川航空":"sichuan","深圳航空":"shenzhen"};
+var AIRLINE_LOGOS = {"長榮航空":"eva","國泰航空":"cathay","泰國航空":"thai","台灣虎航":"tigerair","越捷航空":"vietjet","全日空":"ana","阿聯酋航空":"emirates","澳門航空":"air-macau","新加坡航空":"singapore","芬蘭航空":"finnair","葡萄牙航空":"tap","加拿大航空":"air-canada","伊比利亞航空":"iberia","廈門航空":"xiamenair","埃及航空":"egyptair","汶萊皇家航空":"royal-brunei","亞洲航空":"airasia","易斯達航空":"eastar","德威航空":"tway","日本航空":"jal","南方航空":"china-southern","冰島航空":"icelandair","曼谷航空":"bangkok-airways","大韓航空":"korean-air","愛琴海航空":"aegean","中華航空":"china-airlines","立榮航空":"uni-air","中國國際航空":"air-china","中國東方航空":"china-eastern","東方航空":"china-eastern","馬來西亞航空":"malaysia","海南航空":"hainan","華信航空":"mandarin","星宇航空":"starlux","四川航空":"sichuan","深圳航空":"shenzhen","ANA":"ana","中國南方航空":"china-southern","泰國亞洲航空":"airasia"};
 /* 航空公司 logo 圖片本體：全部以 data URI 內嵌（依顯示尺寸縮小壓縮），匯出單一 HTML 放 GitHub 也能顯示、不需 assets 資料夾 */
 var AIRLINE_LOGO_DATA = {
 "aegean":"data:image/png;base64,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",
@@ -2947,10 +2949,187 @@ function routeStrFromPoints(points){
   }
   return out.length>=2 ? out.join("-") : "";
 }
+/* 航空公司代碼 → 名稱：填航班號先帶航空公司；既有紀錄查不到航線時至少帶這個，不瞎編航線。
+   名稱照使用者指定清單（NH=ANA、CZ=中國南方航空等），頁內出現過的代碼（3U 四川、AC 加拿大、HU 海南、
+   MS 埃及、NX 澳門、PG 曼谷、ZH 深圳、ESR 易斯達）一併補齊。 */
+var AIRLINE_BY_CODE = {
+ "BR":"長榮航空","CI":"中華航空","CX":"國泰航空","JX":"星宇航空","IT":"台灣虎航","NH":"ANA","JL":"日本航空",
+ "KE":"大韓航空","OZ":"韓亞航空","TG":"泰國航空","SQ":"新加坡航空","EK":"阿聯酋航空","QR":"卡達航空",
+ "UA":"聯合航空","AA":"美國航空","DL":"達美航空","LH":"漢莎航空","AF":"法國航空","KL":"荷蘭皇家航空",
+ "BA":"英國航空","AY":"芬蘭航空","FI":"冰島航空","A3":"愛琴海航空","TP":"葡萄牙航空","IB":"伊比利亞航空",
+ "MU":"中國東方航空","CA":"中國國際航空","CZ":"中國南方航空","MF":"廈門航空","HX":"香港航空","UO":"香港快運",
+ "FD":"泰國亞洲航空","AK":"亞洲航空","D7":"亞洲航空","QZ":"亞洲航空","Z2":"亞洲航空","TR":"酷航",
+ "5J":"宿霧太平洋航空","PR":"菲律賓航空","VN":"越南航空","MH":"馬來西亞航空","GA":"嘉魯達印尼航空",
+ "BI":"汶萊皇家航空","AE":"華信航空","B7":"立榮航空","TW":"德威航空","ZE":"易斯達航空","ES":"易斯達航空","ESR":"易斯達航空",
+ "7C":"濟州航空","LJ":"真航空","BX":"釜山航空","MM":"樂桃航空","GK":"捷星日本","VJ":"越捷航空","SL":"泰國獅子航空",
+ "3U":"四川航空","AC":"加拿大航空","HU":"海南航空","MS":"埃及航空","NX":"澳門航空","PG":"曼谷航空","ZH":"深圳航空"
+};
+/* 航班號容錯解析：大小寫、空格、BR-160、BR 160、br160 都認得；代碼可為 2 碼英數（B7／3U／5J／A3）或 3 碼英文（ESR） */
+function parseFno(raw){
+  var t = String(raw||"").trim().toUpperCase().replace(/[\s\-]+/g,"");
+  if(!t) return null;
+  var code = "", num = "";
+  if(AIRLINE_BY_CODE[t.slice(0,3)] && /^\d/.test(t.slice(3))){ code = t.slice(0,3); num = t.slice(3); }
+  else if(/^[A-Z0-9]{2}\d/.test(t)){ code = t.slice(0,2); num = t.slice(2); }
+  if(!code || !/^\d{1,4}[A-Z]?$/.test(num)) return {valid:false, compact:t, code:"", num:"", display:t};
+  num = num.replace(/^0+(?=\d)/,"");
+  return {valid:true, code:code, num:num, compact:code+num, display:code+" "+num};
+}
 function normalizeFno(v){
-  var t = String(v||"").trim().toUpperCase().replace(/\s+/g,"");
-  var m = t.match(/^([A-Z]{1,3})(\d.*)$/);
-  return m ? m[1]+" "+m[2] : t;
+  var p = parseFno(v);
+  return p ? p.display : "";
+}
+/* 航班號 → 航線對照：由頁內既有紀錄即時建立（Flighty 航班號表 FLIGHT_NO、未來航班 MANUAL_FNO、
+   使用者自己存過的 segments、候補未上的 BR206），不外連查詢、不瞎編；每次查詢重建，新存的航段立刻能查。
+   同一航班號有多條航線時（例 BR68 倫敦→曼谷與曼谷→台北）回傳全部候選，由日期／目前航點分辨，分不出就讓使用者點選。 */
+function fnoRouteIndex(){
+  var idx = {};
+  function add(fno, from, to, date){
+    var p = parseFno(fno);
+    if(!p || !p.valid || !from || !to) return;
+    var list = idx[p.compact] || (idx[p.compact] = []);
+    for(var i=0;i<list.length;i++){
+      if(list[i].from===from && list[i].to===to){ if(date) list[i].dates.push(date); return; }
+    }
+    list.push({from:from, to:to, dates:date?[date]:[]});
+  }
+  if(typeof FLIGHT_NO!=="undefined"){
+    Object.keys(FLIGHT_NO).forEach(function(k){
+      var parts = k.split("|");
+      if(parts.length===3) add(FLIGHT_NO[k], parts[1], parts[2], parts[0]);
+    });
+  }
+  if(typeof MANUAL_FNO!=="undefined"){
+    Object.keys(MANUAL_FNO).forEach(function(k){
+      var route = k.slice(k.indexOf("|")+1);
+      var pts = parseRoute(route) || [];
+      (MANUAL_FNO[k]||[]).forEach(function(x, i){
+        if(pts[i] && pts[i+1]) add(x[0], pts[i].code, pts[i+1].code, x[1]);
+      });
+    });
+  }
+  if(typeof flights!=="undefined" && Array.isArray(flights)){
+    flights.forEach(function(r){
+      if(!r || !Array.isArray(r.segments) || !r.segments.length) return;
+      var pts = parseRoute(r.route) || [];
+      r.segments.forEach(function(sg, i){
+        if(sg && sg.fno && pts[i] && pts[i+1]) add(sg.fno, pts[i].code, pts[i+1].code, sg.date||r.departure_date||"");
+      });
+    });
+  }
+  add("BR 206", "BKK", "TPE", "2023-06-27"); /* 候補未上段（見 waitlistFailedSeg） */
+  return idx;
+}
+function pointTextOfCode(code){
+  var r = resolvePoint(code);
+  return r ? (r.code+" "+r.zh) : code;
+}
+/* 航空公司欄位由表單內所有航段的航班號代碼同步（多航段不同公司以 A/B 並列，照既有複合航空寫法） */
+function syncAirlineFromLegs(card){
+  var names = [];
+  var els = card.querySelectorAll("[data-seg-fno]");
+  for(var i=0;i<els.length;i++){
+    var p = parseFno(els[i].value);
+    var name = (p && p.valid) ? AIRLINE_BY_CODE[p.code] : "";
+    if(name && names.indexOf(name)<0) names.push(name);
+  }
+  if(names.length){
+    var el = card.querySelector('[data-field="airline"]');
+    if(el) el.value = names.join("/");
+  }
+  return names;
+}
+/* 填航班號自動查詢帶入：查到航線就填起訖航點（國旗／英文／航線預覽由既有解析自動組成）與航空公司；
+   查不到只帶航空公司、航點留給使用者手填並顯示提示；只在航班號變更（或未分辨時補日期）觸發，
+   使用者之後手改航點不會被覆蓋。picked 為多航線候選點選結果。 */
+function applyFnoLookup(card, legIdx, picked){
+  var fnoEl = card.querySelector('[data-seg-fno="'+legIdx+'"]');
+  if(!fnoEl) return;
+  var hint = card.querySelector('[data-seg-fno-hint="'+legIdx+'"]');
+  var p = parseFno(fnoEl.value);
+  function showHint(html){
+    if(hint){ hint.innerHTML = html; hint.hidden = !html; }
+  }
+  if(!p || !p.valid){
+    fnoEl.removeAttribute("data-fno-state"); fnoEl.removeAttribute("data-fno-applied");
+    showHint("");
+    return;
+  }
+  var airline = AIRLINE_BY_CODE[p.code] || "";
+  syncAirlineFromLegs(card);
+  var cands = (fnoRouteIndex()[p.compact] || []).slice();
+  var chosen = null;
+  if(picked){
+    chosen = cands.filter(function(c){ return c.from===picked.from && c.to===picked.to; })[0] || picked;
+  } else if(cands.length===1){
+    chosen = cands[0];
+  } else if(cands.length>1){
+    var dateEl = card.querySelector('[data-seg-date="'+legIdx+'"]');
+    var depEl = card.querySelector('[data-field="departure_date"]');
+    var date = (dateEl && dateEl.value.trim()) || (depEl && depEl.value.trim()) || "";
+    var byDate = date ? cands.filter(function(c){ return c.dates.indexOf(date)>=0; }) : [];
+    if(byDate.length===1) chosen = byDate[0];
+    if(!chosen){
+      var fromEl = card.querySelector('[data-seg-point="'+legIdx+'"]');
+      var toEl = card.querySelector('[data-seg-point="'+(legIdx+1)+'"]');
+      var curFrom = fromEl ? resolvePoint(fromEl.value) : null;
+      var curTo = toEl ? resolvePoint(toEl.value) : null;
+      var byPoint = cands.filter(function(c){
+        return (curFrom && normAirport(curFrom.code)===normAirport(c.from))
+            || (curTo && normAirport(curTo.code)===normAirport(c.to));
+      });
+      if(byPoint.length===1) chosen = byPoint[0];
+    }
+    if(!chosen){
+      fnoEl.setAttribute("data-fno-state","ambiguous");
+      fnoEl.removeAttribute("data-fno-applied");
+      showHint(esc(p.compact)+" 有 "+cands.length+" 條紀錄航線，點一條帶入："
+        + cands.map(function(c){
+            return '<button type="button" class="seg-fno-pick" data-fno-pick="1" data-leg="'+legIdx
+              +'" data-from="'+esc(c.from)+'" data-to="'+esc(c.to)+'">'
+              + esc(pointTextOfCode(c.from))+" → "+esc(pointTextOfCode(c.to))+"</button>";
+          }).join(""));
+      refreshSegEditor(card); refreshCePreview(card);
+      return;
+    }
+  }
+  if(!chosen){
+    fnoEl.setAttribute("data-fno-state","notfound");
+    fnoEl.removeAttribute("data-fno-applied");
+    showHint("查不到 "+esc(p.compact)+" 的航線，請填航點"
+      + (airline ? "（已帶入"+esc(airline)+"）" : "與航空公司"));
+    refreshSegEditor(card); refreshCePreview(card);
+    return;
+  }
+  var fromPt = resolvePoint(chosen.from), toPt = resolvePoint(chosen.to);
+  var fromInput = card.querySelector('[data-seg-point="'+legIdx+'"]');
+  var toInput = card.querySelector('[data-seg-point="'+(legIdx+1)+'"]');
+  if(fromInput) fromInput.value = fromPt ? fromPt.zh : chosen.from;
+  if(toInput) toInput.value = toPt ? toPt.zh : chosen.to;
+  /* 下一段起點就是這段終點（共用航點），已自動接上；下一段查不到航線時起點維持這個終點 */
+  fnoEl.setAttribute("data-fno-state","resolved");
+  fnoEl.setAttribute("data-fno-applied",p.compact);
+  var dest = toPt ? ((toPt.flag?toPt.flag+" ":"")+(toPt.countryZh?toPt.countryZh+(toPt.countryEn?" "+toPt.countryEn:""):"")) : "";
+  showHint(esc(p.compact)+"："+(airline?esc(airline)+" · ":"")
+    + esc(pointTextOfCode(chosen.from))+" → "+esc(pointTextOfCode(chosen.to))
+    + (dest ? " · "+esc(dest) : ""));
+  var editor = card.querySelector("[data-seg-editor]");
+  if(editor) editor.setAttribute("data-seg-dirty","1");
+  refreshSegEditor(card); refreshCePreview(card);
+}
+/* 打字中不逐字查詢（避免 BR1／BR16 等中途班號先覆蓋航點），停頓後或離開欄位才查 */
+function scheduleFnoLookup(card, legIdx, immediate){
+  var fnoEl = card.querySelector('[data-seg-fno="'+legIdx+'"]');
+  if(!fnoEl) return;
+  if(fnoEl._fnoTimer) clearTimeout(fnoEl._fnoTimer);
+  var run = function(){
+    var p = parseFno(fnoEl.value);
+    if(p && p.valid && fnoEl.getAttribute("data-fno-state")==="resolved"
+       && fnoEl.getAttribute("data-fno-applied")===p.compact) return; /* 已帶入且班號沒變，不覆蓋手改航點 */
+    applyFnoLookup(card, legIdx);
+  };
+  if(immediate) run();
+  else fnoEl._fnoTimer = setTimeout(run, 450);
 }
 /* 編輯表單的初始航點／航段：航點來自既有航線，航段航班號來自使用者存過的 segments 或 Flighty 配對；
    新增筆預設 台北－（目的地）－台北 兩段，填目的地與航班號就好 */
@@ -3008,7 +3187,8 @@ function segEditorInnerHTML(points, legs, listId){
         + '<input class="fld seg-fno-in" type="text" autocomplete="off" autocapitalize="characters" data-seg-fno="'+i+'" value="'+esc((leg.fno||"").replace(/\s+/g,""))+'" placeholder="航班號，例 BR160" aria-label="第'+(i+1)+'段航班號">'
         + '<input class="fld seg-date-in" type="text" inputmode="numeric" autocomplete="off" data-seg-date="'+i+'" value="'+esc(leg.date||"")+'" placeholder="日期 YYYY-MM-DD" aria-label="第'+(i+1)+'段日期">'
         + (leg.cancelled ? '<input type="hidden" data-seg-cancelled="'+i+'" value="'+esc(leg.label||"未候補上")+'">' : "")
-        + '</div>';
+        + '</div>'
+        + '<div class="seg-fno-hint" data-seg-fno-hint="'+i+'" hidden></div>';
     }
   }
   return html;
@@ -3311,7 +3491,7 @@ function cardHTML(r, inGroup, hideBookDate, forceEdit, hideAirline, hidePax){
     + '<div class="full"><label class="e-lab">'+bookLabel(r)+'日期（YYYY-MM-DD）</label><input class="fld" type="text" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD" data-field="date" value="'+esc(r.date||"")+'"></div>'
     + '<div class="full"><label class="e-lab">出發日期（YYYY-MM-DD，空白＝待補）</label><input class="fld" type="text" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD" data-field="departure_date" value="'+esc(r.departure_date||"")+'"></div>'
     + '<div><label class="e-lab">類型</label><select class="fld" data-field="type">'+typeOpts+'</select></div>'
-    + '<div class="full"><label class="e-lab">航線與航班號（航點打國家／城市／機場代碼都可以，例 尼泊爾、加德滿都、KTM；航線與國旗英文會自動組成）</label>'+segEditorHTML(r)+'</div>'
+    + '<div class="full"><label class="e-lab">航線與航班號（填航班號＋日期會自動查航線、帶入航點與航空公司；航點也可打國家／城市／代碼，例 尼泊爾、KTM）</label>'+segEditorHTML(r)+'</div>'
     + '<div><label class="e-lab">航空公司</label><input class="fld" type="text" data-field="airline" value="'+esc(r.airline||"")+'"></div>'
     + '<div><label class="e-lab">訂票平台</label><input class="fld" type="text" data-field="platform" value="'+esc(r.platform||"")+'"></div>'
     + '<div><label class="e-lab">總金額（里程票填稅金總額；空白＝待補）</label><input class="fld" type="number" step="any" min="0" inputmode="decimal" data-field="amount" value="'+(r.amount==null?"":r.amount)+'" placeholder="待補"></div>'
@@ -4447,6 +4627,16 @@ listEl.addEventListener("input", function(e){
     if(e.target.hasAttribute && e.target.hasAttribute("data-seg-date")) editor.setAttribute("data-seg-date-dirty","1");
     refreshSegEditor(card);
     refreshCePreview(card);
+    if(e.target.hasAttribute && e.target.hasAttribute("data-seg-fno")){
+      scheduleFnoLookup(card, parseInt(e.target.getAttribute("data-seg-fno"),10), false);
+    } else if(e.target.hasAttribute && e.target.hasAttribute("data-seg-date")){
+      /* 補日期只在航線還沒分辨出來時重查（多航線同號靠日期分辨），已帶入／手改航點不覆蓋 */
+      var legIdx = parseInt(e.target.getAttribute("data-seg-date"),10);
+      var fnoEl = card.querySelector('[data-seg-fno="'+legIdx+'"]');
+      var st = fnoEl ? fnoEl.getAttribute("data-fno-state") : "";
+      if(fnoEl && fnoEl.value.trim() && (st==="ambiguous" || st==="notfound" || !st))
+        scheduleFnoLookup(card, legIdx, false);
+    }
     return;
   }
   var f = e.target.getAttribute ? e.target.getAttribute("data-field") : null;
@@ -4456,6 +4646,11 @@ listEl.addEventListener("input", function(e){
 listEl.addEventListener("change", function(e){
   var t = e.target;
   if(!t || !t.closest) return;
+  if(t.hasAttribute && t.hasAttribute("data-seg-fno")){
+    var fcard = t.closest("[data-id]");
+    if(fcard) scheduleFnoLookup(fcard, parseInt(t.getAttribute("data-seg-fno"),10), true);
+    return;
+  }
   if(!(t.hasAttribute && (t.hasAttribute("data-refund") || t.getAttribute("data-field")==="type"))) return;
   var card = t.closest("[data-id]"); if(!card) return;
   var box = card.querySelector("[data-refund-fields]"); if(!box) return;
@@ -4598,6 +4793,13 @@ function cancelEdit(card){
   restoreScroll(editReturnScroll); editReturnScroll = null;
 }
 listEl.addEventListener("click", function(e){
+  var fnoPick = e.target.closest ? e.target.closest("[data-fno-pick]") : null;
+  if(fnoPick){
+    var pickCard = e.target.closest("[data-id]");
+    if(pickCard) applyFnoLookup(pickCard, parseInt(fnoPick.getAttribute("data-leg"),10),
+      {from:fnoPick.getAttribute("data-from"), to:fnoPick.getAttribute("data-to")});
+    return;
+  }
   var segAdd = e.target.closest ? e.target.closest("[data-seg-add]") : null;
   var segDel = e.target.closest ? e.target.closest("[data-seg-del-point]") : null;
   if(segAdd || segDel){
