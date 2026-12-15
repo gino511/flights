@@ -139,7 +139,7 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 .chip:has(input:checked){background:var(--accent-soft);border-color:var(--accent);color:var(--accent-strong);font-weight:700}
 .ytabs{display:flex;flex-wrap:nowrap;gap:4px 2px;align-items:center;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
 .ytabs::-webkit-scrollbar{display:none}
-.ytab{appearance:none;border:1px solid transparent;background:transparent;color:var(--muted);border-radius:999px;padding:2px 6px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;min-height:25px;line-height:1.3;flex:none;white-space:nowrap}
+.ytab{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;appearance:none;border:1px solid transparent;background:transparent;color:var(--muted);border-radius:999px;padding:2px 6px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;min-height:25px;line-height:1.3;flex:none;white-space:nowrap}
 .mtab{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:2px 9px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;min-height:25px;line-height:1.3;flex:none;white-space:nowrap}
 .mtab.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-strong)}
 .mtab:disabled{background:var(--surface2);border-color:var(--line);color:var(--faint);opacity:.5;cursor:default;font-weight:500}
@@ -585,7 +585,7 @@ select.fld{appearance:auto}
 
   <section class="filters" aria-label="設定">
     <div class="f-row ytabs-wrap">
-      <div class="ytabs" id="yearTabs" role="group" aria-label="出發年份（可複選）"></div>
+      <div class="ytabs" id="yearTabs" role="group" aria-label="出發年份（點選切換，長按複選）"></div>
       <div class="ytabs-tools">
         <button type="button" class="sort-btn" id="sortBtn" aria-label="切換排序方向：由新到舊或由舊到新"></button>
         <button type="button" class="cond-toggle" id="condToggle" aria-expanded="false" aria-controls="condBody">設定</button>
@@ -2710,7 +2710,7 @@ function renderFilters(){
   var allOn = !Object.keys(selYears).length;
   var tabs = ['<button type="button" class="ytab'+(allOn?" on":"")+'" data-year="ALL" aria-pressed="'+allOn+'">All-Time</button>'];
   years.forEach(function(y){
-    tabs.push('<button type="button" class="ytab'+(selYears[y]?" on":"")+'" data-year="'+y+'" aria-pressed="'+(!!selYears[y])+'">'+y+'</button>');
+    tabs.push('<button type="button" class="ytab'+(selYears[y]?" on":"")+'" data-year="'+y+'" title="點選切換到這一年，長按加入／取消複選" aria-pressed="'+(!!selYears[y])+'">'+y+'</button>');
   });
   document.getElementById("yearTabs").innerHTML = tabs.join("");
   /* 月份橫放：選了年份並展開時，在年份列下方橫向列出（全年＋1–12月，由小到大），可複選；沒資料的月份反白不可選 */
@@ -4577,7 +4577,35 @@ document.getElementById("paxFilter").addEventListener("change", function(e){
   var k = e.target.getAttribute("data-fpax"); if(!k) return;
   selPax[k] = e.target.checked; render();
 });
+/* 年份選擇：單點只切換到該一年（不會自動變複選）；長按（或桌面 Ctrl/⌘+點）才加入／取消複選，
+   可長按兩三年一起看。只選一年時再單點該年份展開／收起月份列；All-Time 清除全部回到全部年份。 */
+var yearLongTimer = null, yearLongFired = false, yearPressXY = null;
+function toggleYearMulti(y){
+  if(selYears[y]) delete selYears[y]; else selYears[y] = true;
+  selMonths = {}; monthOpen = false;
+  renderFilters(); render();
+}
+(function(){
+  var yt = document.getElementById("yearTabs");
+  yt.addEventListener("contextmenu", function(e){ if(e.target.closest && e.target.closest("[data-year]")) e.preventDefault(); });
+  yt.addEventListener("pointerdown", function(e){
+    var b = e.target.closest ? e.target.closest("[data-year]") : null;
+    if(!b) return;
+    var y = b.getAttribute("data-year");
+    if(y==="ALL") return;
+    yearLongFired = false; yearPressXY = {x:e.clientX, y:e.clientY};
+    clearTimeout(yearLongTimer);
+    yearLongTimer = setTimeout(function(){ yearLongFired = true; toggleYearMulti(y); }, 500);
+  });
+  ["pointerup","pointercancel","pointerleave"].forEach(function(ev){
+    yt.addEventListener(ev, function(){ clearTimeout(yearLongTimer); });
+  });
+  yt.addEventListener("pointermove", function(e){
+    if(yearPressXY && (Math.abs(e.clientX-yearPressXY.x)>10 || Math.abs(e.clientY-yearPressXY.y)>10)) clearTimeout(yearLongTimer);
+  });
+})();
 document.getElementById("yearTabs").addEventListener("click", function(e){
+  if(yearLongFired){ yearLongFired = false; return; } /* 長按已處理，吞掉接著的 click */
   var mb = e.target.closest ? e.target.closest("[data-month]") : null;
   if(mb){
     var mv = mb.getAttribute("data-month");
@@ -4588,12 +4616,10 @@ document.getElementById("yearTabs").addEventListener("click", function(e){
   var b = e.target.closest ? e.target.closest("[data-year]") : null;
   if(!b) return;
   var y = b.getAttribute("data-year");
-  /* 年份複選：點未選年份加入（可連續點兩三年一起看）；複選中點已選年份取消該年；All-Time 清除全部年份回到全部。
-     只選一年時再點該年份維持舊版行為：展開／收起月份列（要回到全部年份點 All-Time） */
   if(y==="ALL"){ selYears = {}; selMonths = {}; monthOpen = false; }
-  else if(!selYears[y]){ selYears[y] = true; selMonths = {}; monthOpen = false; }
-  else if(Object.keys(selYears).length>1){ delete selYears[y]; selMonths = {}; monthOpen = false; }
-  else { monthOpen = !monthOpen; }
+  else if(e.ctrlKey || e.metaKey){ toggleYearMulti(y); return; }
+  else if(onlySelYear()===y){ monthOpen = !monthOpen; }
+  else { selYears = {}; selYears[y] = true; selMonths = {}; monthOpen = false; }
   renderFilters(); render();
 });
 document.getElementById("monthTabs").addEventListener("click", function(e){
