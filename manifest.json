@@ -1,0 +1,22 @@
+{
+  "name": "Flights",
+  "short_name": "Flights",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f2e8d5",
+  "theme_color": "#f2e8d5",
+  "icons": [
+    {
+      "src": "icon512.png?v=1.4.18",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon180.png?v=1.4.18",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
